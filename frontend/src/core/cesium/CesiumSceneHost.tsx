@@ -361,109 +361,62 @@ export function CesiumSceneHost({
     }
   }, [cameraCommand, mountedAssets]);
 
-  const cameraHome = () => {
-    viewerRef.current?.camera.flyHome(1.4);
-  };
-
-  const cameraNorth = () => {
-    const viewer = viewerRef.current;
-    if (!viewer) {
-      return;
-    }
-
-    const destination = viewer.camera.positionWC.clone();
-    viewer.camera.flyTo({
-      destination,
-      orientation: {
-        heading: 0,
-        pitch: viewer.camera.pitch,
-        roll: 0,
-      },
-      duration: 0.9,
-    });
-  };
-
-  const cameraOblique = () => {
-    viewerRef.current?.camera.flyTo({
-      destination: Cartesian3.fromDegrees(121.4737, 31.2304, 5800),
-      orientation: {
-        heading: CesiumMath.toRadians(8),
-        pitch: CesiumMath.toRadians(-32),
-        roll: 0,
-      },
-      duration: 1.4,
-    });
-  };
-
   const warning = hostWarning ?? rendererWarning;
   const runtimeBadge = effectiveRuntimeRef.current === profile.runtime
     ? profile.runtime
     : `${profile.runtime} -> ${effectiveRuntimeRef.current}`;
 
   return (
-    <div className="relative h-full overflow-hidden rounded-[28px] border border-white/10 bg-black/25">
+    <div className="relative h-full min-h-0 overflow-hidden rounded-[28px] border border-white/10 bg-black/25">
       <div ref={containerRef} className="cesium-host h-full min-h-[560px] w-full" />
       <canvas ref={overlayCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/30" />
 
-      <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2">
-        <span className="rounded-full border border-white/10 bg-black/55 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/85 backdrop-blur-md">
-          {runtimeBadge}
-        </span>
-        <span className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-cyan-100 backdrop-blur-md">
-          {showDebugOverlay ? "调试浮层开启" : "调试浮层关闭"}
-        </span>
-      </div>
-
-      <div className="absolute left-4 top-16 max-w-sm rounded-2xl border border-white/10 bg-black/55 px-4 py-3 backdrop-blur-md">
-        <p className="font-display text-lg text-white">{profile.title}</p>
-        <p className="mt-1 text-sm leading-6 text-slate-300">{profile.subtitle}</p>
-      </div>
-
-      {showDebugOverlay && !hostWarning ? (
-        <div className="pointer-events-none absolute right-4 top-16 max-w-sm rounded-2xl border border-cyan-400/20 bg-slate-950/70 px-4 py-4 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-3">
-            <p className="panel-heading">覆盖层遥测</p>
+      {showDebugOverlay ? (
+        <div className="pointer-events-none absolute right-4 top-4 max-w-sm rounded-2xl border border-cyan-400/20 bg-slate-950/72 px-4 py-4 backdrop-blur-md">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="panel-heading">调试浮层</p>
+              <p className="mt-1 font-display text-lg text-white">{profile.title}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-300">{profile.subtitle}</p>
+            </div>
             <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-cyan-200">
               {rendererStats.bufferStrategy}
             </span>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-200">
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="metric-label">对象数</p>
-              <div className="mt-1 text-lg text-white">{rendererStats.objectCount}</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="metric-label">可见数</p>
-              <div className="mt-1 text-lg text-white">{rendererStats.visibleCount}</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="metric-label">规则过滤</p>
-              <div className="mt-1 text-sm text-white">{rendererStats.hiddenByRulesCount}</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="metric-label">LOD 0/1/2</p>
-              <div className="mt-1 text-sm text-white">
-                {rendererStats.lod0Count} / {rendererStats.lod1Count} / {rendererStats.lod2Count}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/85">
+              {runtimeBadge}
+            </span>
+            <span className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-cyan-100">
+              {showBoundingBoxes ? "包围框开启" : "包围框关闭"}
+            </span>
+          </div>
+          {!hostWarning ? (
+            <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-200">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                <p className="metric-label">对象数</p>
+                <div className="mt-1 text-lg text-white">{rendererStats.objectCount}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                <p className="metric-label">可见数</p>
+                <div className="mt-1 text-lg text-white">{rendererStats.visibleCount}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                <p className="metric-label">规则过滤</p>
+                <div className="mt-1 text-sm text-white">{rendererStats.hiddenByRulesCount}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                <p className="metric-label">LOD 0/1/2</p>
+                <div className="mt-1 text-sm text-white">
+                  {rendererStats.lod0Count} / {rendererStats.lod1Count} / {rendererStats.lod2Count}
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
         </div>
       ) : null}
-
-      <div className="absolute bottom-4 left-4 flex flex-wrap gap-2">
-        <button type="button" className="toolbar-button pointer-events-auto" onClick={cameraHome}>
-          主页视角
-        </button>
-        <button type="button" className="toolbar-button pointer-events-auto" onClick={cameraNorth}>
-          正北朝向
-        </button>
-        <button type="button" className="toolbar-button pointer-events-auto" onClick={cameraOblique}>
-          斜视角
-        </button>
-      </div>
-
       {warning ? (
         <div className="absolute right-4 bottom-4 max-w-sm rounded-2xl border border-amber-400/25 bg-amber-400/12 px-4 py-3 text-sm leading-6 text-amber-50 backdrop-blur-md">
           {warning}

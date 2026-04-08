@@ -26,7 +26,7 @@ export function AdminLinkPage() {
                 <h2 className="mt-2 font-display text-4xl text-white">Backend Management Access</h2>
               </div>
               <p className="max-w-2xl text-sm leading-7 text-slate-300">
-                Use the admin control plane to manage assets, upload files, and compose scenes. The
+                Use the admin control plane to manage models, upload files, and compose scenes. The
                 frontend shell reads from the same API, so registry changes appear in the workbench
                 without changing the UI code path.
               </p>
@@ -38,7 +38,7 @@ export function AdminLinkPage() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open Asset Admin
+                  Open Model Admin
                 </a>
                 <a
                   className="chrome-button"
@@ -71,7 +71,7 @@ export function AdminLinkPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="rounded-[24px] border border-white/10 bg-black/20 p-5">
-                  <p className="metric-label">Assets Loaded</p>
+                  <p className="metric-label">Models Loaded</p>
                   <div className="mt-2 font-display text-4xl text-white">{assets.length}</div>
                 </div>
                 <div className="rounded-[24px] border border-white/10 bg-black/20 p-5">

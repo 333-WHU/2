@@ -5,10 +5,10 @@ import { useAppStore } from "../../store/useAppStore";
 
 
 const levelStyles = {
-  info: "border-cyan-400/20 bg-cyan-400/10 text-cyan-100",
-  success: "border-emerald-400/20 bg-emerald-400/10 text-emerald-100",
-  warning: "border-amber-400/20 bg-amber-400/10 text-amber-100",
-  error: "border-rose-400/20 bg-rose-400/10 text-rose-100",
+  info: "border-cyan-400/20 bg-cyan-400/8 text-cyan-100",
+  success: "border-emerald-400/20 bg-emerald-400/8 text-emerald-100",
+  warning: "border-amber-400/20 bg-amber-400/8 text-amber-100",
+  error: "border-rose-400/20 bg-rose-400/8 text-rose-100",
 };
 
 const filterOptions: LogFilter[] = ["all", "info", "success", "warning", "error"];
@@ -40,13 +40,13 @@ export function LogPanel() {
 
   return (
     <section className="panel-surface overflow-hidden">
-      <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-5 md:px-6">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="panel-heading">系统日志</p>
-            <h3 className="section-title">运行事件</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
-              可按级别与关键词过滤前端和运行时消息，用于定位后端握手、渲染回退、规则切换与同步事件。
+            <h3 className="mt-2 font-display text-3xl text-white">运行事件</h3>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+              统一查看握手、规则切换、渲染回退与同步消息，适合快速定位当前模式中的行为变化。
             </p>
           </div>
 
@@ -55,10 +55,10 @@ export function LogPanel() {
               <button
                 key={filter}
                 type="button"
-                className={`rounded-full border px-3 py-2 font-mono text-xs uppercase tracking-[0.16em] ${
+                className={`rounded-full border px-3 py-2 font-mono text-xs uppercase tracking-[0.16em] transition ${
                   logFilter === filter
                     ? "border-lab-400/40 bg-lab-400/10 text-lab-200"
-                    : "border-white/10 bg-white/[0.04] text-slate-300"
+                    : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.06]"
                 }`}
                 onClick={() => setLogFilter(filter)}
               >
@@ -72,7 +72,7 @@ export function LogPanel() {
         </div>
 
         <label className="field max-w-xl">
-          <span className="text-xs uppercase tracking-[0.18em] text-slate-400">关键词过滤</span>
+          <span>关键词过滤</span>
           <input
             type="text"
             value={logSearchText}
@@ -82,21 +82,29 @@ export function LogPanel() {
         </label>
       </div>
 
-      <div className="grid gap-3 p-5 md:grid-cols-2 2xl:grid-cols-4">
-        {deferredLogs.map((log) => (
-          <article key={log.id} className={`rounded-2xl border p-4 ${levelStyles[log.level]}`}>
-            <div className="flex items-center justify-between gap-4">
-              <span className="font-mono text-xs uppercase tracking-[0.18em]">{filterLabels[log.level]}</span>
-              <span className="font-mono text-xs text-white/70">{log.timestamp}</span>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-white/90">{log.message}</p>
-          </article>
-        ))}
-        {deferredLogs.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-sm text-slate-400">
-            当前筛选条件下没有匹配日志。
-          </div>
-        ) : null}
+      <div className="p-5 md:p-6">
+        <div className="overflow-hidden rounded-[28px] border border-white/10 bg-black/20">
+          {deferredLogs.length === 0 ? (
+            <div className="px-5 py-8 text-sm text-slate-400">当前筛选条件下没有匹配日志。</div>
+          ) : (
+            deferredLogs.map((log, index) => (
+              <article
+                key={log.id}
+                className={`grid gap-3 px-5 py-4 md:grid-cols-[92px_1fr_120px] md:items-start ${
+                  index === 0 ? "" : "border-t border-white/10"
+                }`}
+              >
+                <div>
+                  <span className={`inline-flex rounded-full border px-3 py-1 font-mono text-xs uppercase tracking-[0.16em] ${levelStyles[log.level]}`}>
+                    {filterLabels[log.level]}
+                  </span>
+                </div>
+                <p className="text-sm leading-6 text-slate-200">{log.message}</p>
+                <div className="font-mono text-xs text-slate-500 md:text-right">{log.timestamp}</div>
+              </article>
+            ))
+          )}
+        </div>
       </div>
     </section>
   );

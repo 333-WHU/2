@@ -46,7 +46,7 @@ export function ScenePlaceholder({
               <h3 className="font-display text-4xl text-white">{copy.title}</h3>
             </div>
             <div className="rounded-full border border-lab-400/25 bg-lab-400/10 px-4 py-2 font-mono text-sm text-lab-300">
-              {selectedAssets.length} assets mounted
+              {selectedAssets.length} models mounted
             </div>
           </div>
 
@@ -94,7 +94,7 @@ export function ScenePlaceholder({
               <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="panel-heading">Mounted Assets</p>
+                    <p className="panel-heading">Mounted Models</p>
                     <h4 className="mt-2 font-display text-2xl text-white">Selection Snapshot</h4>
                   </div>
                   <span className="rounded-full border border-white/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-slate-300">
@@ -120,7 +120,7 @@ export function ScenePlaceholder({
 
                   {!selectedAssets.length && (
                     <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-400">
-                      No asset layers selected. Enable one or more layers from the left control panel.
+                      No model layers selected. Enable one or more layers from the left control panel.
                     </div>
                   )}
                 </div>

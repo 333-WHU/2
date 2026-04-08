@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Viewer } from "cesium";
 import { useShallow } from "zustand/react/shallow";
 
-import type { Mode, RendererViewId } from "../../app/types";
+import type { Mode, PerformanceHistoryPoint, RendererViewId } from "../../app/types";
 import {
   CameraSyncController,
   CesiumSceneHost,
@@ -15,55 +15,107 @@ import {
 } from "../../store/useAppStore";
 
 
-function CompareStatCard({
+function buildPolyline(values: number[], maxValue: number, height: number) {
+  if (!values.length) {
+    return "";
+  }
+
+  return values
+    .map((value, index) => {
+      const x = values.length === 1 ? 0 : (index / (values.length - 1)) * 100;
+      const y = height - (Math.min(value, maxValue) / maxValue) * height;
+      return `${x},${y}`;
+    })
+    .join(" ");
+}
+
+function CompareTrendCard({
   title,
-  fps,
-  drawCalls,
-  loadedAssetCount,
-  visibleCount,
-  hiddenByRulesCount,
   runtime,
   strategy,
+  fps,
+  frameTimeMs,
+  history,
 }: {
   title: string;
-  fps: number;
-  drawCalls: number;
-  loadedAssetCount: number;
-  visibleCount: number;
-  hiddenByRulesCount: number;
   runtime: string;
   strategy: string;
+  fps: number;
+  frameTimeMs: number;
+  history: PerformanceHistoryPoint[];
 }) {
+  const fpsSeries = history.map((point) => point.fps);
+  const frameSeries = history.map((point) => point.frameTimeMs);
+  const fpsPolyline = buildPolyline(fpsSeries, Math.max(60, ...fpsSeries, 1), 64);
+  const framePolyline = buildPolyline(frameSeries, Math.max(33, ...frameSeries, 1), 64);
+
   return (
-    <div className="panel-card p-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="panel-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="panel-heading">{title}</p>
-          <div className="mt-2 font-display text-2xl text-white">{fps} FPS</div>
+          <p className="panel-heading">性能曲线</p>
+          <h4 className="mt-2 font-display text-2xl text-white">{title}</h4>
         </div>
-        <span className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300">
-          {runtime}
-        </span>
-      </div>
-      <div className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-lab-300">{strategy}</div>
-      <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-300">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
-          <p className="metric-label">绘制调用</p>
-          <div className="mt-1 text-lg text-white">{drawCalls}</div>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
-          <p className="metric-label">已挂载</p>
-          <div className="mt-1 text-lg text-white">{loadedAssetCount}</div>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
-          <p className="metric-label">当前可见</p>
-          <div className="mt-1 text-lg text-white">{visibleCount}</div>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
-          <p className="metric-label">规则过滤</p>
-          <div className="mt-1 text-lg text-white">{hiddenByRulesCount}</div>
+        <div className="flex flex-wrap gap-2">
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300">
+            {runtime}
+          </span>
+          <span className="rounded-full border border-lab-400/20 bg-lab-400/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-lab-300">
+            {strategy}
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm text-white">
+            {fps} FPS
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-sm text-white">
+            {frameTimeMs} ms
+          </span>
         </div>
       </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+          <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
+            <span>FPS</span>
+            <span>{fpsSeries.length} 个样本</span>
+          </div>
+          <svg viewBox="0 0 100 64" className="mt-4 h-24 w-full">
+            <polyline
+              fill="none"
+              points={fpsPolyline}
+              stroke="rgba(109,229,255,0.95)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2.5"
+            />
+          </svg>
+        </div>
+
+        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+          <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
+            <span>帧时间</span>
+            <span>ms</span>
+          </div>
+          <svg viewBox="0 0 100 64" className="mt-4 h-24 w-full">
+            <polyline
+              fill="none"
+              points={framePolyline}
+              stroke="rgba(255,193,88,0.95)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2.5"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SummaryTile({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+      <p className="metric-label">{label}</p>
+      <div className="mt-2 font-display text-2xl text-white">{value}</div>
     </div>
   );
 }
@@ -80,7 +132,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      className={`toolbar-button ${active ? "border-lab-400/50 bg-lab-400/12 text-white" : "border-white/10 bg-white/[0.04] text-slate-300"}`}
+      className={`toolbar-button ${active ? "border-lab-400/50 bg-lab-400/12 text-white" : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.06]"}`}
       onClick={onClick}
     >
       {children}
@@ -88,10 +140,54 @@ function ToolbarButton({
   );
 }
 
+function SceneToolbar({
+  mode,
+  cameraSyncEnabled,
+  showDebugOverlay,
+  showBoundingBoxes,
+  toggleCameraSync,
+  toggleDebugOverlay,
+  toggleBoundingBoxes,
+  requestCameraCommand,
+}: {
+  mode: Mode;
+  cameraSyncEnabled: boolean;
+  showDebugOverlay: boolean;
+  showBoundingBoxes: boolean;
+  toggleCameraSync: () => void;
+  toggleDebugOverlay: () => void;
+  toggleBoundingBoxes: () => void;
+  requestCameraCommand: (command: "reset" | "focus-visible") => void;
+}) {
+  return (
+    <div className="panel-card flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <p className="panel-heading">场景控制</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {mode === "compare" ? (
+          <ToolbarButton active={cameraSyncEnabled} onClick={toggleCameraSync}>
+            {cameraSyncEnabled ? "同步视角：开" : "同步视角：关"}
+          </ToolbarButton>
+        ) : null}
+        <ToolbarButton onClick={() => requestCameraCommand("reset")}>重置视角</ToolbarButton>
+        <ToolbarButton onClick={() => requestCameraCommand("focus-visible")}>飞行到可见对象</ToolbarButton>
+        <ToolbarButton active={showDebugOverlay} onClick={toggleDebugOverlay}>
+          {showDebugOverlay ? "调试浮层：开" : "调试浮层：关"}
+        </ToolbarButton>
+        <ToolbarButton active={showBoundingBoxes} onClick={toggleBoundingBoxes}>
+          {showBoundingBoxes ? "包围框：开" : "包围框：关"}
+        </ToolbarButton>
+      </div>
+    </div>
+  );
+}
+
 export function SceneModeWorkspace({ mode }: { mode: Mode }) {
   const mountedAssets = useAppStore(useShallow(selectVisibleAssets));
   const overlayAssets = useAppStore(useShallow(selectOverlayAssets));
   const rendererStats = useAppStore((state) => state.rendererStats);
+  const statHistory = useAppStore((state) => state.statHistory);
   const focusRequest = useAppStore((state) => state.focusRequest);
   const cameraCommand = useAppStore((state) => state.cameraCommand);
   const cameraSyncEnabled = useAppStore((state) => state.cameraSyncEnabled);
@@ -132,70 +228,88 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
     setViewerRevision((value) => value + 1);
   }, []);
 
-  const toolBar = (
-    <div className="panel-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div>
-        <p className="panel-heading">下方工具栏</p>
-        <p className="text-sm text-slate-400">将调试与视角控制收到底部，保留更大的主画面区域。</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {mode === "compare" ? (
-          <ToolbarButton active={cameraSyncEnabled} onClick={toggleCameraSync}>
-            {cameraSyncEnabled ? "同步视角：开" : "同步视角：关"}
-          </ToolbarButton>
-        ) : null}
-        <ToolbarButton onClick={() => requestCameraCommand("reset")}>重置视角</ToolbarButton>
-        <ToolbarButton onClick={() => requestCameraCommand("focus-visible")}>飞行到可见对象</ToolbarButton>
-        <ToolbarButton active={showDebugOverlay} onClick={toggleDebugOverlay}>
-          {showDebugOverlay ? "调试浮层：开" : "调试浮层：关"}
-        </ToolbarButton>
-        <ToolbarButton active={showBoundingBoxes} onClick={toggleBoundingBoxes}>
-          {showBoundingBoxes ? "包围框：开" : "包围框：关"}
-        </ToolbarButton>
-      </div>
-    </div>
-  );
-
   if (config.compare) {
     return (
-      <section className="flex min-h-[820px] flex-col gap-4">
-        <div className="grid gap-4 xl:grid-cols-2">
-          {config.rendererViews.map((profile) => {
-            const stats = rendererStats[profile.id];
-            return (
-              <CompareStatCard
-                key={profile.id}
-                title={profile.title}
-                fps={stats.fps}
-                drawCalls={stats.drawCalls}
-                loadedAssetCount={stats.loadedAssetCount}
-                visibleCount={stats.visibleCount}
-                hiddenByRulesCount={stats.hiddenByRulesCount}
-                runtime={stats.runtime}
-                strategy={stats.bufferStrategy}
-              />
-            );
-          })}
+      <section className="flex min-h-[840px] flex-col gap-5">
+        <div className="panel-surface p-5 md:p-6">
+          <p className="panel-heading">实时场景宿主</p>
+          <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <h3 className="font-display text-3xl text-white">{config.title}</h3>
+              <p className="mt-2 max-w-4xl text-sm leading-7 text-slate-400">{config.subtitle}</p>
+            </div>
+            <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+              已挂载 {mountedAssets.length} 个模型，双视图同步观测。
+            </div>
+          </div>
         </div>
 
-        <div className="grid flex-1 gap-4 xl:grid-cols-2">
+        <div className="grid flex-1 gap-5 xl:grid-cols-2">
           {config.rendererViews.map((profile) => (
-            <div key={profile.id} className="panel-card min-h-[720px] p-3">
-              <CesiumSceneHost
-                profile={profile}
-                mountedAssets={mountedAssets}
-                overlayAssets={overlayAssets}
-                focusAssetId={focusRequest?.assetId ?? null}
-                focusRequestKey={focusRequest?.requestKey ?? 0}
-                cameraCommand={cameraCommand}
-                onLog={appendLog}
-                onViewerReady={handleViewerReady}
-              />
-            </div>
+            <article key={profile.id} className="panel-surface overflow-hidden p-3">
+              <div className="mb-3 flex items-center justify-between px-2">
+                <div>
+                  <p className="panel-heading">视图窗口</p>
+                  <h4 className="mt-1 text-lg text-white">{profile.title}</h4>
+                </div>
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300">
+                  {profile.runtime}
+                </span>
+              </div>
+              <div className="h-[720px] overflow-hidden rounded-[26px] border border-white/10 bg-black/35">
+                <CesiumSceneHost
+                  profile={profile}
+                  mountedAssets={mountedAssets}
+                  overlayAssets={overlayAssets}
+                  focusAssetId={focusRequest?.assetId ?? null}
+                  focusRequestKey={focusRequest?.requestKey ?? 0}
+                  cameraCommand={cameraCommand}
+                  onLog={appendLog}
+                  onViewerReady={handleViewerReady}
+                />
+              </div>
+            </article>
           ))}
         </div>
 
-        {toolBar}
+        <section className="panel-surface p-5 md:p-6">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <p className="panel-heading">渲染曲线</p>
+              <h4 className="mt-2 font-display text-2xl text-white">帧率与帧时间变化</h4>
+            </div>
+            <p className="max-w-2xl text-sm leading-6 text-slate-400">
+              将对比统计移到主画面下方，连续观察两条链路最近 60 帧的波动。
+            </p>
+          </div>
+          <div className="mt-5 grid gap-5 xl:grid-cols-2">
+            {config.rendererViews.map((profile) => {
+              const stats = rendererStats[profile.id];
+              return (
+                <CompareTrendCard
+                  key={profile.id}
+                  title={profile.title}
+                  runtime={stats.runtime}
+                  strategy={stats.bufferStrategy}
+                  fps={stats.fps}
+                  frameTimeMs={stats.frameTimeMs}
+                  history={statHistory[profile.id]}
+                />
+              );
+            })}
+          </div>
+        </section>
+
+        <SceneToolbar
+          mode={mode}
+          cameraSyncEnabled={cameraSyncEnabled}
+          showDebugOverlay={showDebugOverlay}
+          showBoundingBoxes={showBoundingBoxes}
+          toggleCameraSync={toggleCameraSync}
+          toggleDebugOverlay={toggleDebugOverlay}
+          toggleBoundingBoxes={toggleBoundingBoxes}
+          requestCameraCommand={requestCameraCommand}
+        />
       </section>
     );
   }
@@ -204,53 +318,74 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
   const singleStats = rendererStats[singleProfile.id];
 
   return (
-    <section className="panel-card min-h-[860px] p-4">
-      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <p className="panel-heading">实时场景宿主</p>
-          <h3 className="mt-2 font-display text-3xl text-white">{config.title}</h3>
-          <p className="mt-2 max-w-4xl text-sm leading-7 text-slate-300">{config.subtitle}</p>
+    <section className="panel-surface overflow-hidden p-5 md:p-6">
+      <div className="flex flex-col gap-5 border-b border-white/10 pb-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <p className="panel-heading">实时场景宿主</p>
+            <h3 className="mt-2 font-display text-[clamp(2rem,3vw,3rem)] text-white">{config.title}</h3>
+            <p className="mt-2 max-w-4xl text-sm leading-7 text-slate-400">{config.subtitle}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+              运行时：{singleStats.runtime.toUpperCase()}
+            </span>
+            <span className="rounded-full border border-lab-400/20 bg-lab-400/10 px-4 py-2 font-mono text-sm text-lab-200">
+              {singleStats.bufferStrategy}
+            </span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+              已挂载 {mountedAssets.length} 个模型
+            </span>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <CompareStatCard
-            title="主视图"
-            fps={singleStats.fps}
-            drawCalls={singleStats.drawCalls}
-            loadedAssetCount={singleStats.loadedAssetCount}
-            visibleCount={singleStats.visibleCount}
-            hiddenByRulesCount={singleStats.hiddenByRulesCount}
-            runtime={singleStats.runtime}
-            strategy={singleStats.bufferStrategy}
-          />
-          <div className="panel-card p-4">
-            <p className="metric-label">对象数</p>
-            <div className="mt-2 font-display text-2xl text-white">{singleStats.objectCount}</div>
-          </div>
-          <div className="panel-card p-4">
-            <p className="metric-label">GPU 时间</p>
-            <div className="mt-2 font-display text-2xl text-white">{singleStats.gpuTimeMs} ms</div>
-          </div>
-          <div className="panel-card p-4">
-            <p className="metric-label">CPU 调度</p>
-            <div className="mt-2 font-display text-2xl text-white">{singleStats.cpuScheduleTimeMs} ms</div>
-          </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SummaryTile label="主视图 FPS" value={singleStats.fps} />
+          <SummaryTile label="对象数" value={singleStats.objectCount} />
+          <SummaryTile label="GPU 时间" value={`${singleStats.gpuTimeMs} ms`} />
+          <SummaryTile label="CPU 调度" value={`${singleStats.cpuScheduleTimeMs} ms`} />
         </div>
       </div>
 
-      <div className="min-h-[680px]">
-        <CesiumSceneHost
-          profile={singleProfile}
-          mountedAssets={mountedAssets}
-          overlayAssets={overlayAssets}
-          focusAssetId={focusRequest?.assetId ?? null}
-          focusRequestKey={focusRequest?.requestKey ?? 0}
-          cameraCommand={cameraCommand}
-          onLog={appendLog}
-          onViewerReady={handleViewerReady}
+      <div className="mt-5 overflow-hidden rounded-[30px] border border-white/10 bg-black/35 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-2">
+          <div>
+            <p className="panel-heading">主画布</p>
+            <h4 className="mt-1 text-lg text-white">{singleProfile.title}</h4>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm text-slate-400">
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">可见对象 {singleStats.visibleCount}</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">规则过滤 {singleStats.hiddenByRulesCount}</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">绘制调用 {singleStats.drawCalls}</span>
+          </div>
+        </div>
+
+        <div className="h-[700px] overflow-hidden rounded-[26px] border border-white/10 bg-slate-950/80">
+          <CesiumSceneHost
+            profile={singleProfile}
+            mountedAssets={mountedAssets}
+            overlayAssets={overlayAssets}
+            focusAssetId={focusRequest?.assetId ?? null}
+            focusRequestKey={focusRequest?.requestKey ?? 0}
+            cameraCommand={cameraCommand}
+            onLog={appendLog}
+            onViewerReady={handleViewerReady}
+          />
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <SceneToolbar
+          mode={mode}
+          cameraSyncEnabled={cameraSyncEnabled}
+          showDebugOverlay={showDebugOverlay}
+          showBoundingBoxes={showBoundingBoxes}
+          toggleCameraSync={toggleCameraSync}
+          toggleDebugOverlay={toggleDebugOverlay}
+          toggleBoundingBoxes={toggleBoundingBoxes}
+          requestCameraCommand={requestCameraCommand}
         />
       </div>
-
-      <div className="mt-4">{toolBar}</div>
     </section>
   );
 }

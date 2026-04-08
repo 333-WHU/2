@@ -50,7 +50,6 @@ interface AppState {
   toggleBoundingBoxes: () => void;
   toggleDebugOverlay: () => void;
   toggleCameraSync: () => void;
-  setBufferStrategy: (strategy: BufferStrategy) => void;
   setLogFilter: (filter: LogFilter) => void;
   setLogSearchText: (value: string) => void;
   appendLog: (message: string, level?: LogLevel) => void;
@@ -131,7 +130,7 @@ const rendererBaselines: Record<RendererViewId, Omit<PerformanceSnapshot, "viewI
     geometryBucketCount: 0,
     stateChanges: 0,
     ringBufferDepth: 1,
-    bufferStrategy: "queue-write",
+    bufferStrategy: "ring-buffer",
     visibleListCapacity: 0,
     frameGraphPassCount: 0,
     pipelineCacheSize: 0,
@@ -168,7 +167,7 @@ const rendererBaselines: Record<RendererViewId, Omit<PerformanceSnapshot, "viewI
     geometryBucketCount: 0,
     stateChanges: 0,
     ringBufferDepth: 1,
-    bufferStrategy: "queue-write",
+    bufferStrategy: "ring-buffer",
     visibleListCapacity: 0,
     frameGraphPassCount: 0,
     pipelineCacheSize: 0,
@@ -212,7 +211,6 @@ const rendererBaselines: Record<RendererViewId, Omit<PerformanceSnapshot, "viewI
     bindGroupCacheSize: 0,
   },
 };
-
 
 const IMPORTANCE_ORDER: Record<ImportanceLevel, number> = {
   low: 0,
@@ -392,9 +390,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   isBooting: false,
   activeMode: "compare",
   showBoundingBoxes: false,
-  showDebugOverlay: true,
+  showDebugOverlay: false,
   cameraSyncEnabled: true,
-  bufferStrategy: "queue-write",
+  bufferStrategy: "ring-buffer",
 
   appendLog: (message, level = "info") =>
     set((state) => ({
@@ -420,7 +418,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (scene === null) {
       const selectedAssetIds = pickFallbackAssetIds(state.assets);
       set({ selectedSceneId: null, selectedAssetIds });
-      state.appendLog("Scene selection cleared. Reverted to manual default asset set.", "info");
+      state.appendLog("Scene selection cleared. Reverted to manual default model set.", "info");
       state.refreshStats();
       return;
     }
@@ -430,7 +428,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const selectedAssetIds = sceneAssets.map((asset) => asset.id);
       set({ selectedSceneId: scene.id, selectedAssetIds });
       state.appendLog(
-        `Scene switched to "${scene.name}" with ${selectedAssetIds.length} backend-bound assets.`,
+        `Scene switched to "${scene.name}" with ${selectedAssetIds.length} backend-bound models.`,
         "info",
       );
       state.refreshStats();
@@ -438,7 +436,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const selectedAssetIds = pickAssetIdsForScene(scene, state.assets);
       set({ selectedSceneId: scene.id, selectedAssetIds });
       state.appendLog(
-        `Scene "${scene.name}" was applied from local cache because the scene-assets API request failed.`,
+        `Scene "${scene.name}" was applied from local cache because the scene-model API request failed.`,
         "warning",
       );
       console.error(error);
@@ -484,10 +482,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().appendLog(`Compare camera synchronization ${get().cameraSyncEnabled ? "enabled" : "paused"}.`, "info");
   },
 
-  setBufferStrategy: (strategy) => {
-    set({ bufferStrategy: strategy });
-    get().appendLog(`WebGPU dynamic buffer strategy switched to ${strategy}.`, "info");
-  },
 
   requestAssetFocus: (assetId) => {
     const asset = get().assets.find((item) => item.id === assetId);
@@ -574,7 +568,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     if (!targetAsset.enabled) {
-      state.appendLog(`Asset "${targetAsset.name}" is disabled in the registry.`, "warning");
+      state.appendLog(`Model "${targetAsset.name}" is disabled in the registry.`, "warning");
       return;
     }
 
@@ -584,7 +578,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     set({ selectedAssetIds, selectedSceneId: null });
     state.appendLog(
-      `${selectedAssetIds.includes(assetId) ? "Enabled" : "Hidden"} asset "${targetAsset.name}".`,
+      `${selectedAssetIds.includes(assetId) ? "Enabled" : "Hidden"} model "${targetAsset.name}".`,
       "info",
     );
     state.refreshStats();
@@ -634,7 +628,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
 
       get().appendLog(
-        `Backend synchronized. Loaded ${assets.length} assets and ${scenes.length} scenes${initialScene ? `; default scene is "${initialScene.name}".` : "."}`,
+        `Backend synchronized. Loaded ${assets.length} models and ${scenes.length} scenes${initialScene ? `; default scene is "${initialScene.name}".` : "."}`,
         "success",
       );
       get().refreshStats();
@@ -660,3 +654,5 @@ export function selectSceneAssets(
         || IMPORTANCE_ORDER[asset.importance_level] >= IMPORTANCE_ORDER[state.minImportanceFilter]),
   );
 }
+
+

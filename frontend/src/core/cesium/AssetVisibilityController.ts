@@ -87,7 +87,7 @@ export class AssetVisibilityController {
   async flyToAsset(assetId: number) {
     const didFly = await this.tilesetLoader.flyTo(assetId);
     if (!didFly) {
-      this.log("Selected asset is not currently mounted in the active scene host.", "warning");
+      this.log("Selected model is not currently mounted in the active scene host.", "warning");
     }
   }
 

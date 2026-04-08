@@ -25,12 +25,28 @@ function buildPolyline(values: number[], maxValue: number, height: number) {
     .join(" ");
 }
 
+function SummaryChip({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+      <span className="text-slate-400">{label}</span>
+      <span className="ml-2 text-white">{value}</span>
+    </div>
+  );
+}
+
+function MetricTile({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+      <p className="metric-label">{label}</p>
+      <div className="metric-value mt-2">{value}</div>
+    </div>
+  );
+}
 
 export function PerformancePanel() {
   const activeMode = useAppStore((state) => state.activeMode);
   const stat = useAppStore(selectPrimaryStat);
   const history = useAppStore(selectPrimaryStatHistory);
-  const assetTypeVisibility = useAppStore((state) => state.assetTypeVisibility);
   const minImportanceFilter = useAppStore((state) => state.minImportanceFilter);
   const showDebugOverlay = useAppStore((state) => state.showDebugOverlay);
   const config = getSceneModeConfig(activeMode);
@@ -42,37 +58,34 @@ export function PerformancePanel() {
   const visibleFillRatio = `${Math.min(100, (stat.visibleCount / visibleCapacity) * 100).toFixed(1)}%`;
 
   return (
-    <section className="panel-surface overflow-hidden p-5">
-      <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <p className="panel-heading">性能面板</p>
-          <h3 className="section-title">{config.title} 运行统计</h3>
-          <p className="mt-2 max-w-5xl text-sm leading-7 text-slate-400">
-            Cesium 负责地理底座，下面的统计重点展示自研优化层，包括剔除、规则过滤、LOD、压缩、批处理、缓存和动态缓冲更新。
-          </p>
+    <section className="panel-surface overflow-hidden p-5 md:p-6">
+      <div className="flex flex-col gap-5 border-b border-white/10 pb-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <p className="panel-heading">性能面板</p>
+            <h3 className="mt-2 font-display text-3xl text-white">{config.title} 运行统计</h3>
+            <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-400">
+              保留核心帧率、调度与管线健康数据，突出当前模式下最重要的运行态势。
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <SummaryChip label="运行时" value={stat.runtime.toUpperCase()} />
+            <SummaryChip label="调试浮层" value={showDebugOverlay ? "开启" : "关闭"} />
+            <SummaryChip label="已挂载模型" value={`${stat.loadedAssetCount}`} />
+            <SummaryChip label="重要性" value={minImportanceFilter === "all" ? "全部" : minImportanceFilter} />
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-            <p className="metric-label">当前运行时</p>
-            <div className="mt-1 text-lg text-white">{stat.runtime.toUpperCase()}</div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-            <p className="metric-label">调试浮层</p>
-            <div className="mt-1 text-lg text-white">{showDebugOverlay ? "开启" : "关闭"}</div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-            <p className="metric-label">类型筛选</p>
-            <div className="mt-1 text-lg text-white">{Object.values(assetTypeVisibility).filter(Boolean).length}/4</div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-            <p className="metric-label">重要性阈值</p>
-            <div className="mt-1 text-lg text-white">{minImportanceFilter === "all" ? "全部" : minImportanceFilter}</div>
-          </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <MetricTile label="FPS" value={stat.fps} />
+          <MetricTile label="帧时间" value={`${stat.frameTimeMs} ms`} />
+          <MetricTile label="GPU 时间" value={`${stat.gpuTimeMs} ms`} />
+          <MetricTile label="CPU 调度" value={`${stat.cpuScheduleTimeMs} ms`} />
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
-        <section className="space-y-4 rounded-[24px] border border-white/10 bg-black/20 p-5">
+      <div className="mt-5 grid gap-4 xl:grid-cols-[1.25fr_0.95fr]">
+        <section className="panel-card space-y-5 p-5">
           <div className="flex items-center justify-between">
             <div>
               <p className="panel-heading">最近 60 帧</p>
@@ -82,49 +95,30 @@ export function PerformancePanel() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
                 <span>FPS</span>
                 <span>{fpsSeries.length} 个样本</span>
               </div>
-              <svg viewBox="0 0 100 60" className="mt-3 h-20 w-full">
-                <polyline fill="none" stroke="rgba(109,229,255,0.95)" strokeWidth="2" points={fpsPolyline} />
+              <svg viewBox="0 0 100 60" className="mt-4 h-24 w-full">
+                <polyline fill="none" stroke="rgba(109,229,255,0.95)" strokeWidth="2.5" points={fpsPolyline} />
               </svg>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
                 <span>帧时间</span>
                 <span>ms</span>
               </div>
-              <svg viewBox="0 0 100 60" className="mt-3 h-20 w-full">
-                <polyline fill="none" stroke="rgba(255,193,88,0.95)" strokeWidth="2" points={framePolyline} />
+              <svg viewBox="0 0 100 60" className="mt-4 h-24 w-full">
+                <polyline fill="none" stroke="rgba(255,193,88,0.95)" strokeWidth="2.5" points={framePolyline} />
               </svg>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="metric-label">FPS</p>
-              <div className="metric-value mt-2">{stat.fps}</div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="metric-label">帧时间</p>
-              <div className="metric-value mt-2">{stat.frameTimeMs} ms</div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="metric-label">GPU 时间</p>
-              <div className="metric-value mt-2">{stat.gpuTimeMs} ms</div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="metric-label">CPU 调度</p>
-              <div className="metric-value mt-2">{stat.cpuScheduleTimeMs} ms</div>
             </div>
           </div>
         </section>
 
-        <section className="space-y-4 rounded-[24px] border border-white/10 bg-black/20 p-5">
-          <div className="flex items-center justify-between">
+        <section className="panel-card space-y-5 p-5">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <p className="panel-heading">管线健康</p>
               <h4 className="mt-2 font-display text-2xl text-white">运行概览</h4>
@@ -134,7 +128,7 @@ export function PerformancePanel() {
             </span>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-4 rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
             <div>
               <div className="flex items-center justify-between text-sm text-slate-300">
                 <span>CPU 时间</span>
@@ -162,6 +156,17 @@ export function PerformancePanel() {
                 <span>{visibleFillRatio}</span>
               </div>
               <div className="metric-bar mt-2"><span style={{ width: visibleFillRatio }} /></div>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+              <p className="metric-label">对象数</p>
+              <div className="mt-2 font-display text-2xl text-white">{stat.objectCount}</div>
+            </div>
+            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+              <p className="metric-label">绘制调用</p>
+              <div className="mt-2 font-display text-2xl text-white">{stat.drawCalls}</div>
             </div>
           </div>
         </section>
