@@ -30,7 +30,15 @@ const bufferStrategyLabels: Record<BufferStrategy, string> = {
 
 const importanceOptions: Array<ImportanceLevel | "all"> = ["all", "medium", "high", "critical"];
 
-export function LeftControlPanel({ mode }: { mode: Mode }) {
+export function LeftControlPanel({
+  mode,
+  collapsed,
+  onToggleCollapse,
+}: {
+  mode: Mode;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+}) {
   const assets = useAppStore((state) => state.assets);
   const scenes = useAppStore((state) => state.scenes);
   const selectedSceneId = useAppStore((state) => state.selectedSceneId);
@@ -61,19 +69,37 @@ export function LeftControlPanel({ mode }: { mode: Mode }) {
   };
 
   return (
-    <aside className="panel-surface min-h-[720px] p-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-32px)]">
-      <div className="flex h-full flex-col gap-4 xl:grid xl:grid-cols-[88px_minmax(0,1fr)] xl:items-start">
-        <div className="flex gap-2 overflow-x-auto pb-1 xl:sticky xl:top-0 xl:flex-col xl:overflow-visible xl:pr-2">
-          <div className="hidden rounded-[22px] border border-white/10 bg-black/20 p-3 xl:block">
-            <p className="panel-heading">侧栏</p>
+    <aside
+      className={`panel-surface p-4 transition-[width,padding,height] duration-300 xl:sticky xl:top-4 xl:max-h-[calc(100vh-32px)] ${
+        collapsed ? "min-h-[132px] xl:px-3" : "min-h-[720px]"
+      }`}
+    >
+      <div className={`flex h-full flex-col gap-4 xl:grid xl:items-start ${collapsed ? "xl:grid-cols-1" : "xl:grid-cols-[88px_minmax(0,1fr)]"}`}>
+        <div className={`flex gap-2 overflow-x-auto pb-1 xl:sticky xl:top-0 xl:overflow-visible ${collapsed ? "xl:flex-col xl:pr-0" : "xl:flex-col xl:pr-2"}`}>
+          <div className="rounded-[22px] border border-white/10 bg-black/20 p-3">
+            <div className={`flex ${collapsed ? "justify-center" : "items-start justify-between gap-3"}`}>
+              {collapsed ? null : <p className="panel-heading">侧栏</p>}
+              <button
+                type="button"
+                aria-label={collapsed ? "展开侧边栏" : "收起侧边栏"}
+                aria-expanded={!collapsed}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-lg text-slate-200 transition hover:border-lab-400/50 hover:bg-lab-400/10 hover:text-white ${
+                  collapsed ? "mx-auto" : "shrink-0"
+                }`}
+                onClick={onToggleCollapse}
+              >
+                {collapsed ? ">" : "<"}
+              </button>
+            </div>
+
             <div className="mt-3 grid gap-2 text-center">
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-3">
                 <div className="font-display text-xl text-white">{scenes.length}</div>
-                <div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-400">场景</div>
+                <div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-400">{collapsed ? "景" : "场景"}</div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-3">
                 <div className="font-display text-xl text-white">{visibleAssets.length}</div>
-                <div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-400">挂载</div>
+                <div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-400">{collapsed ? "挂" : "挂载"}</div>
               </div>
             </div>
           </div>
@@ -82,15 +108,25 @@ export function LeftControlPanel({ mode }: { mode: Mode }) {
             <button
               key={section.id}
               type="button"
-              className="inline-flex min-w-[72px] items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-300 transition hover:border-lab-400/50 hover:bg-lab-400/10 hover:text-white xl:min-h-[56px] xl:w-full"
+              title={collapsed ? section.label : undefined}
+              aria-label={section.label}
+              className={`inline-flex min-w-[72px] items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-300 transition hover:border-lab-400/50 hover:bg-lab-400/10 hover:text-white xl:min-h-[56px] xl:w-full ${
+                collapsed ? "xl:min-w-0 xl:px-0" : ""
+              }`}
               onClick={() => scrollToSection(section.id)}
             >
-              {section.label}
+              {collapsed ? section.label.slice(0, 1) : section.label}
             </button>
           ))}
         </div>
 
-        <div ref={contentRef} className="flex min-h-0 flex-col gap-5 xl:max-h-[calc(100vh-64px)] xl:overflow-y-auto xl:pr-1">
+        <div
+          ref={contentRef}
+          className={`flex min-h-0 flex-col gap-5 overflow-hidden transition-[max-height,opacity] duration-200 xl:pr-1 ${
+            collapsed ? "max-h-0 opacity-0 xl:pr-0" : "opacity-100 xl:max-h-[calc(100vh-64px)] xl:overflow-y-auto"
+          }`}
+          aria-hidden={collapsed}
+        >
           <section id="scene-binding" className="space-y-4 rounded-[24px] border border-white/10 bg-black/20 p-4">
             <div className="flex items-end justify-between">
               <div>

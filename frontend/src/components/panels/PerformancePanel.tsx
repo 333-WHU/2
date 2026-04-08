@@ -1,10 +1,7 @@
-import { useShallow } from "zustand/react/shallow";
-
 import { getSceneModeConfig } from "../../core/cesium";
 import {
   selectPrimaryStat,
   selectPrimaryStatHistory,
-  selectVisibleAssets,
   useAppStore,
 } from "../../store/useAppStore";
 
@@ -33,7 +30,6 @@ export function PerformancePanel() {
   const activeMode = useAppStore((state) => state.activeMode);
   const stat = useAppStore(selectPrimaryStat);
   const history = useAppStore(selectPrimaryStatHistory);
-  const visibleAssets = useAppStore(useShallow(selectVisibleAssets));
   const assetTypeVisibility = useAppStore((state) => state.assetTypeVisibility);
   const minImportanceFilter = useAppStore((state) => state.minImportanceFilter);
   const showDebugOverlay = useAppStore((state) => state.showDebugOverlay);
@@ -167,66 +163,6 @@ export function PerformancePanel() {
               </div>
               <div className="metric-bar mt-2"><span style={{ width: visibleFillRatio }} /></div>
             </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <section className="space-y-3 rounded-[24px] border border-white/10 bg-black/20 p-5">
-          <div className="flex items-center justify-between">
-            <p className="panel-heading">可见性统计</p>
-            <span className="text-xs uppercase tracking-[0.18em] text-slate-400">实时</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">对象数</p><div className="mt-2 font-display text-2xl text-white">{stat.objectCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">绘制调用</p><div className="mt-2 font-display text-2xl text-white">{stat.drawCalls}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">可见对象</p><div className="mt-2 font-display text-2xl text-white">{stat.visibleCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">剔除对象</p><div className="mt-2 font-display text-2xl text-white">{stat.culledCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">规则过滤</p><div className="mt-2 font-display text-2xl text-white">{stat.hiddenByRulesCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">压缩率</p><div className="mt-2 font-display text-2xl text-white">{stat.compactionRatio}%</div></div>
-          </div>
-          <div className="grid grid-cols-3 gap-3 text-sm text-slate-300">
-            <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3"><p className="metric-label">LOD 0</p><div className="mt-1 text-lg text-white">{stat.lod0Count}</div></div>
-            <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 px-4 py-3"><p className="metric-label">LOD 1</p><div className="mt-1 text-lg text-white">{stat.lod1Count}</div></div>
-            <div className="rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3"><p className="metric-label">LOD 2</p><div className="mt-1 text-lg text-white">{stat.lod2Count}</div></div>
-          </div>
-        </section>
-
-        <section className="space-y-3 rounded-[24px] border border-white/10 bg-black/20 p-5">
-          <div className="flex items-center justify-between">
-            <p className="panel-heading">批处理与缓冲区</p>
-            <span className="text-xs uppercase tracking-[0.18em] text-slate-400">每帧</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">更新字节数</p><div className="mt-2 font-display text-2xl text-white">{stat.bufferUpdateBytes}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">脏区字节数</p><div className="mt-2 font-display text-2xl text-white">{stat.dirtyRangeBytes}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">批次数</p><div className="mt-2 font-display text-2xl text-white">{stat.batchCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="metric-label">状态切换</p><div className="mt-2 font-display text-2xl text-white">{stat.stateChanges}</div></div>
-          </div>
-          <div className="grid grid-cols-3 gap-3 text-sm text-slate-300">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">材质桶</p><div className="mt-1 text-lg text-white">{stat.materialBucketCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">几何桶</p><div className="mt-1 text-lg text-white">{stat.geometryBucketCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">环形深度</p><div className="mt-1 text-lg text-white">{stat.ringBufferDepth}</div></div>
-          </div>
-        </section>
-
-        <section className="space-y-3 rounded-[24px] border border-white/10 bg-black/20 p-5">
-          <div className="flex items-center justify-between">
-            <p className="panel-heading">Profiler 细项</p>
-            <span className="text-xs uppercase tracking-[0.18em] text-slate-400">内部指标</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">脏区数量</p><div className="mt-1 text-lg text-white">{stat.dirtyRangeCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">完整上传</p><div className="mt-1 text-lg text-white">{stat.fullUploadCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">局部上传</p><div className="mt-1 text-lg text-white">{stat.partialUploadCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">FrameGraph Pass</p><div className="mt-1 text-lg text-white">{stat.frameGraphPassCount}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">Pipeline Cache</p><div className="mt-1 text-lg text-white">{stat.pipelineCacheSize}</div></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"><p className="metric-label">BindGroup Cache</p><div className="mt-1 text-lg text-white">{stat.bindGroupCacheSize}</div></div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-            <p className="metric-label">已展示资产</p>
-            <div className="mt-2 font-display text-2xl text-white">{visibleAssets.length}</div>
-            <p className="mt-2 text-sm text-slate-400">当前模式下已挂载资产 {stat.loadedAssetCount} 项。</p>
           </div>
         </section>
       </div>
