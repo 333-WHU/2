@@ -254,16 +254,17 @@ export class RendererCore {
       ],
     });
 
+    const renderShaderModule = this.device.createShaderModule({ code: renderShaderSource });
     this.renderPipeline = this.pipelineCache.getRenderPipeline("gpu-render-pipeline", () =>
       this.device!.createRenderPipeline({
         label: "gpu-render-pipeline",
         layout: this.device!.createPipelineLayout({ bindGroupLayouts: [this.renderBindGroupLayout!] }),
         vertex: {
-          module: this.device!.createShaderModule({ code: renderShaderSource }),
+          module: renderShaderModule,
           entryPoint: "vs_main",
         },
         fragment: {
-          module: this.device!.createShaderModule({ code: renderShaderSource }),
+          module: renderShaderModule,
           entryPoint: "fs_main",
           targets: [
             {
@@ -284,11 +285,10 @@ export class RendererCore {
           ],
         },
         primitive: {
-          topology: "triangle-list",
+          topology: "triangle-strip",
         },
       }),
     );
-
     this.configureContext();
     this.options.onLog("Native WebGPU renderer initialized.", "success");
   }
@@ -488,8 +488,8 @@ export class RendererCore {
     const cameraBuffer = this.bufferManager.update(this.cameraBufferHandle, cameraUniform as unknown as BufferSource, encoder);
     const objectBuffer = this.bufferManager.currentBuffer(this.objectBufferHandle);
 
-    this.device.queue.writeBuffer(this.counterBuffer, 0, new Uint32Array(8));
-    this.device.queue.writeBuffer(this.indirectBuffer, 0, new Uint32Array([6, 0, 0, 0]));
+    encoder.clearBuffer(this.counterBuffer);
+    encoder.clearBuffer(this.indirectBuffer);
 
     const cullingBindGroup = this.createCullingBindGroup(objectBuffer, this.visibilityBuffer, this.counterBuffer, cameraBuffer);
     const lodBindGroup = this.createLodBindGroup(this.visibilityBuffer, this.lodBuffer, cameraBuffer);
@@ -556,11 +556,6 @@ export class RendererCore {
     const cpuScheduleTimeMs = frameEnd - frameStart;
     const gpuTimeMs = Math.max(0.25, frameTimeMs - cpuScheduleTimeMs * 0.55);
     const memoryMb = this.estimateMemoryMb();
-    const batchMetrics = this.meshBatcher.buildFrameMetrics(
-      this.instanceManager.getObjects(),
-      this.debugOptions.rules,
-      this.lastVisibleCount,
-    );
 
     if (this.debugOptions.emitConsoleLogs && now - this.lastConsoleLogAt > 2000) {
       this.lastConsoleLogAt = now;
@@ -571,6 +566,11 @@ export class RendererCore {
 
     if (now - this.lastStatsCommit > 150) {
       this.lastStatsCommit = now;
+      const batchMetrics = this.meshBatcher.buildFrameMetrics(
+        this.instanceManager.getObjects(),
+        this.debugOptions.rules,
+        this.lastVisibleCount,
+      );
       this.options.onStats(this.options.viewId, {
         fps: Number(fps.toFixed(1)),
         visibleCount: this.lastVisibleCount,

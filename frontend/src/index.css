@@ -161,3 +161,13 @@ body::after {
     @apply inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-sm transition duration-150;
   }
 }
+
+.display-viewport:fullscreen,
+.display-viewport:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  background: #020814;
+}

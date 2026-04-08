@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import type { Viewer } from "cesium";
 import { useShallow } from "zustand/react/shallow";
 
@@ -117,6 +124,106 @@ function SummaryTile({ label, value }: { label: string; value: string | number }
       <p className="metric-label">{label}</p>
       <div className="mt-2 font-display text-2xl text-white">{value}</div>
     </div>
+  );
+}
+
+function SceneViewport({
+  title,
+  runtime,
+  heightClass,
+  children,
+}: {
+  title: string;
+  runtime: string;
+  heightClass: string;
+  children: ReactNode;
+}) {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [showAction, setShowAction] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const handleMouseMove = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const triggerHeight = Math.min(132, rect.height * 0.22);
+    setShowAction(event.clientY >= rect.bottom - triggerHeight);
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    setShowAction(false);
+  }, []);
+
+  const enterFullscreen = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport?.requestFullscreen) {
+      return;
+    }
+
+    void viewport.requestFullscreen();
+  }, []);
+
+  const exitFullscreen = useCallback(() => {
+    if (document.fullscreenElement === viewportRef.current) {
+      void document.exitFullscreen();
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const active = document.fullscreenElement === viewportRef.current;
+      setIsFullscreen(active);
+      if (!active) {
+        setShowAction(false);
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      return;
+    }
+
+    const handleKeyDown = () => {
+      void document.exitFullscreen();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFullscreen]);
+
+  return (
+    <article className="panel-surface overflow-hidden p-3">
+      <div className="mb-3 flex items-center justify-between px-2">
+        <div>
+          <p className="panel-heading">视图窗口</p>
+          <h4 className="mt-1 text-lg text-white">{title}</h4>
+        </div>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300">
+          {runtime}
+        </span>
+      </div>
+      <div
+        ref={viewportRef}
+        className={`display-viewport relative ${heightClass} overflow-hidden rounded-[26px] border border-white/10 bg-black/35`}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
+        {children}
+        <button
+          type="button"
+          className={`absolute bottom-4 right-4 z-20 inline-flex min-h-[42px] items-center justify-center rounded-full border border-white/15 bg-slate-950/75 px-4 py-2 text-sm text-white backdrop-blur-md transition duration-200 ${showAction ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+        >
+          {isFullscreen ? "退出全屏" : "全屏显示"}
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -246,29 +353,23 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
 
         <div className="grid flex-1 gap-5 xl:grid-cols-2">
           {config.rendererViews.map((profile) => (
-            <article key={profile.id} className="panel-surface overflow-hidden p-3">
-              <div className="mb-3 flex items-center justify-between px-2">
-                <div>
-                  <p className="panel-heading">视图窗口</p>
-                  <h4 className="mt-1 text-lg text-white">{profile.title}</h4>
-                </div>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300">
-                  {profile.runtime}
-                </span>
-              </div>
-              <div className="h-[720px] overflow-hidden rounded-[26px] border border-white/10 bg-black/35">
-                <CesiumSceneHost
-                  profile={profile}
-                  mountedAssets={mountedAssets}
-                  overlayAssets={overlayAssets}
-                  focusAssetId={focusRequest?.assetId ?? null}
-                  focusRequestKey={focusRequest?.requestKey ?? 0}
-                  cameraCommand={cameraCommand}
-                  onLog={appendLog}
-                  onViewerReady={handleViewerReady}
-                />
-              </div>
-            </article>
+            <SceneViewport
+              key={profile.id}
+              title={profile.title}
+              runtime={profile.runtime}
+              heightClass="h-[720px]"
+            >
+              <CesiumSceneHost
+                profile={profile}
+                mountedAssets={mountedAssets}
+                overlayAssets={overlayAssets}
+                focusAssetId={focusRequest?.assetId ?? null}
+                focusRequestKey={focusRequest?.requestKey ?? 0}
+                cameraCommand={cameraCommand}
+                onLog={appendLog}
+                onViewerReady={handleViewerReady}
+              />
+            </SceneViewport>
           ))}
         </div>
 
@@ -347,20 +448,12 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
         </div>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-[30px] border border-white/10 bg-black/35 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-2">
-          <div>
-            <p className="panel-heading">主画布</p>
-            <h4 className="mt-1 text-lg text-white">{singleProfile.title}</h4>
-          </div>
-          <div className="flex flex-wrap gap-2 text-sm text-slate-400">
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">可见对象 {singleStats.visibleCount}</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">规则过滤 {singleStats.hiddenByRulesCount}</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">绘制调用 {singleStats.drawCalls}</span>
-          </div>
-        </div>
-
-        <div className="h-[700px] overflow-hidden rounded-[26px] border border-white/10 bg-slate-950/80">
+      <div className="mt-5">
+        <SceneViewport
+          title={singleProfile.title}
+          runtime={singleProfile.runtime}
+          heightClass="h-[700px]"
+        >
           <CesiumSceneHost
             profile={singleProfile}
             mountedAssets={mountedAssets}
@@ -371,7 +464,7 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
             onLog={appendLog}
             onViewerReady={handleViewerReady}
           />
-        </div>
+        </SceneViewport>
       </div>
 
       <div className="mt-5">

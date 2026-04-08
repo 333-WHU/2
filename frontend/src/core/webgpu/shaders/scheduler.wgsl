@@ -14,7 +14,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     return;
   }
 
-  indirectArgs[0] = 6u;
+  indirectArgs[0] = 4u;
   indirectArgs[1] = atomicLoad(&counters.visibleCount);
   indirectArgs[2] = 0u;
   indirectArgs[3] = 0u;

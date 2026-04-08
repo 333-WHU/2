@@ -138,10 +138,10 @@ export function CesiumSceneHost({
     () => buildRuleOptions(assetTypeVisibility, minImportanceFilter),
     [assetTypeVisibility, minImportanceFilter],
   );
+  const overlayDataset = useMemo(() => buildTestObjectSet(overlayAssets), [overlayAssets]);
 
   useEffect(() => {
     const container = containerRef.current;
-    let disposed = false;
 
     if (!supportsWebGL()) {
       const message = "当前浏览器不支持 WebGL，已跳过 Cesium 场景初始化。";
@@ -199,7 +199,6 @@ export function CesiumSceneHost({
     });
 
     return () => {
-      disposed = true;
       rendererRef.current?.destroy();
       rendererRef.current = null;
       controllerRef.current?.destroy();
@@ -289,7 +288,7 @@ export function CesiumSceneHost({
     }
 
     rendererRef.current = renderer;
-    renderer.setDataset(buildTestObjectSet(overlayAssets));
+    renderer.setDataset(overlayDataset);
     renderer.setDebugOptions(debugOptions);
     renderer.setBufferStrategy?.(bufferStrategy);
     renderer.start();
@@ -302,7 +301,7 @@ export function CesiumSceneHost({
         rendererRef.current = null;
       }
     };
-  }, [bufferStrategy, commitRendererStats, hostRevision, onLog, overlayAssets, profile.debugOverlay, profile.id, profile.runtime, profile.title, ruleOptions, showBoundingBoxes, showDebugOverlay]);
+  }, [commitRendererStats, hostRevision, onLog, profile.id, profile.runtime, profile.title]);
 
   useEffect(() => {
     if (!controllerRef.current) {
@@ -317,8 +316,8 @@ export function CesiumSceneHost({
       return;
     }
 
-    rendererRef.current.setDataset(buildTestObjectSet(overlayAssets));
-  }, [overlayAssets]);
+    rendererRef.current.setDataset(overlayDataset);
+  }, [overlayDataset]);
 
   useEffect(() => {
     if (!rendererRef.current) {
