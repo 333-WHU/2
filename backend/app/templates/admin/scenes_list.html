@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}场景管理 | WebGPU 地理场景优化器{% endblock %}
+{% block page_title %}场景管理{% endblock %}
+
+{% block header_actions %}
+<a href="/admin/scenes/new" class="button primary">新建场景</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>场景注册表</h2>
+      <p>把多个模型组合成可复用显示集，并指定前端启动时使用的默认场景。</p>
+    </div>
+    <span class="meta-chip">共 {{ scenes|length }} 个场景</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>名称</th>
+          <th>描述</th>
+          <th>是否默认</th>
+          <th>绑定模型</th>
+          <th>更新时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scene in scenes %}
+        <tr>
+          <td>#{{ scene.id }}</td>
+          <td>
+            <div class="item-title">{{ scene.name }}</div>
+            <div class="item-subtitle">已绑定 {{ scene.asset_count }} 个模型</div>
+          </td>
+          <td>{{ scene.description or "暂无描述" }}</td>
+          <td>
+            {% if scene.is_default %}
+            <span class="meta-chip">默认</span>
+            {% else %}
+            <span class="item-subtitle">否</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if scene.assets %}
+              {% for asset in scene.assets %}
+              <span class="type-pill">{{ asset.name }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="muted">未选择模型</span>
+            {% endif %}
+          </td>
+          <td>{{ scene.updated_at.strftime("%Y-%m-%d %H:%M") if scene.updated_at else "-" }}</td>
+          <td>
+            <div class="row-actions">
+              <a href="/admin/scenes/{{ scene.id }}/edit" class="button ghost">编辑</a>
+              <form method="post" action="/admin/scenes/{{ scene.id }}/delete">
+                <button type="submit" class="button danger">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="empty-state">当前还没有场景，请先创建一个场景。</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

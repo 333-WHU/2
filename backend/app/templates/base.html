@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}后台管理 | WebGPU 地理场景优化器{% endblock %}</title>
+    <link rel="stylesheet" href="{{ request.url_for('static', path='admin.css') }}" />
+  </head>
+  <body>
+    <div class="admin-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">WG</div>
+          <div>
+            <div class="brand-title">WebGPU 地理场景优化器</div>
+            <div class="brand-subtitle">后台管理界面</div>
+          </div>
+        </div>
+        <nav class="nav-group">
+          <a href="/admin/assets" class="nav-link">模型管理</a>
+          <a href="/admin/scenes" class="nav-link">场景管理</a>
+          <a href="/docs" class="nav-link">接口文档</a>
+          <a href="{{ frontend_url }}" class="nav-link" target="_blank" rel="noreferrer">前端页面</a>
+        </nav>
+      </aside>
+
+      <main class="content">
+        <header class="content-header">
+          <div>
+            <p class="eyebrow">第四阶段增强后台</p>
+            <h1>{% block page_title %}后台管理{% endblock %}</h1>
+          </div>
+          <div class="header-actions">
+            {% block header_actions %}{% endblock %}
+          </div>
+        </header>
+
+        {% if notice %}
+        <div class="alert success">{{ notice }}</div>
+        {% endif %}
+
+        {% if error %}
+        <div class="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="content-body">
+          {% block content %}{% endblock %}
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | WebGPU 地理场景优化器{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block header_actions %}
+<a href="/admin/assets" class="button ghost">返回模型列表</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>模型表单</h2>
+      <p>用于创建或编辑模型。提交前会执行上传校验和路径校验。</p>
+    </div>
+  </div>
+
+  <form method="post" action="{{ form_action }}" enctype="multipart/form-data" class="form-grid">
+    <label class="field">
+      <span>模型名称</span>
+      <input type="text" name="name" value="{{ asset.name }}" required />
+    </label>
+
+    <label class="field">
+      <span>模型类型</span>
+      <select name="type" id="asset-type-select" required>
+        {% for asset_type in asset_types %}
+        <option value="{{ asset_type }}" {% if asset.type == asset_type %}selected{% endif %}>{{ asset_type }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>重要性等级</span>
+      <select name="importance_level" required>
+        {% for level in importance_levels %}
+        <option value="{{ level }}" {% if asset.importance_level == level %}selected{% endif %}>{{ level }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field full">
+      <span>已有文件路径</span>
+      <input type="text" name="file_path" value="{{ asset.file_path }}" placeholder="/uploads/demo-asset.ext 或本地绝对路径" />
+      <small class="muted">如果文件已经存在磁盘中，可以直接填写路径；若准备上传新文件，可留空。</small>
+    </label>
+
+    <label class="field full">
+      <span>上传本地文件</span>
+      <input type="file" name="upload_file" />
+      <small class="muted" id="upload-rule-text" data-upload-rules='{{ upload_rules_by_type|tojson }}'>
+        支持的扩展名：{{ upload_rules_summary }}。最大文件大小：512 MB。
+      </small>
+    </label>
+
+    <label class="field full">
+      <span>描述</span>
+      <textarea name="description" rows="5">{{ asset.description }}</textarea>
+    </label>
+
+    <div class="field full helper-card">
+      <span>填写说明</span>
+      <ul class="helper-list">
+        <li>保存前必须至少提供“已有文件路径”或“上传本地文件”中的一种。</li>
+        <li>只有位于 <code>/uploads/</code> 下的受管文件，才能在后台执行物理删除。</li>
+        <li>保存后，场景绑定和前端默认显示集会立即读取该模型信息。</li>
+      </ul>
+    </div>
+
+    <label class="checkbox">
+      <input type="checkbox" name="enabled" {% if asset.enabled %}checked{% endif %} />
+      <span>启用模型</span>
+    </label>
+
+    <label class="checkbox">
+      <input type="checkbox" name="visible_by_default" {% if asset.visible_by_default %}checked{% endif %} />
+      <span>默认可见</span>
+    </label>
+
+    {% if is_edit %}
+    <div class="field full summary-grid">
+      <div class="summary-card">
+        <span class="metric-label">已记录文件名</span>
+        <strong>{{ asset.original_filename or "-" }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">内容类型</span>
+        <strong>{{ asset.content_type or "-" }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">记录大小</span>
+        <strong>{{ asset.file_size }} bytes</strong>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="form-actions full">
+      <button type="submit" class="button primary">{{ "更新模型" if is_edit else "创建模型" }}</button>
+      <a href="/admin/assets" class="button ghost">取消</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  const assetTypeSelect = document.getElementById("asset-type-select");
+  const uploadRuleText = document.getElementById("upload-rule-text");
+  const uploadRules = uploadRuleText ? JSON.parse(uploadRuleText.dataset.uploadRules || "{}") : {};
+
+  function updateRuleText() {
+    if (!assetTypeSelect || !uploadRuleText) {
+      return;
+    }
+    const activeType = assetTypeSelect.value;
+    const suffixes = uploadRules[activeType] || "";
+    uploadRuleText.textContent = `${activeType} 类型支持的扩展名：${suffixes}。最大文件大小：512 MB。`;
+  }
+
+  if (assetTypeSelect) {
+    assetTypeSelect.addEventListener("change", updateRuleText);
+    updateRuleText();
+  }
+</script>
+{% endblock %}

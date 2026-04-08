@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}模型管理 | WebGPU 地理场景优化器{% endblock %}
+{% block page_title %}模型管理{% endblock %}
+
+{% block header_actions %}
+<a href="/admin/assets/new" class="button primary">新建模型</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel stack-gap">
+  <div class="panel-head">
+    <div>
+      <h2>模型注册表</h2>
+      <p>支持搜索、类型筛选、状态筛选、批量启用/禁用、详情查看、编辑和删除。</p>
+    </div>
+    <span class="meta-chip">共 {{ assets|length }} 项</span>
+  </div>
+
+  <form method="get" action="/admin/assets" class="toolbar-grid pad-inline pad-bottom">
+    <label class="field compact">
+      <span>搜索</span>
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="名称 / 描述 / 路径" />
+    </label>
+
+    <label class="field compact">
+      <span>类型</span>
+      <select name="type">
+        <option value="all" {% if filters.type == "all" %}selected{% endif %}>全部</option>
+        {% for asset_type in asset_types %}
+        <option value="{{ asset_type }}" {% if filters.type == asset_type %}selected{% endif %}>{{ asset_type }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field compact">
+      <span>状态</span>
+      <select name="status_filter">
+        <option value="all" {% if filters.status_filter == "all" %}selected{% endif %}>全部</option>
+        <option value="enabled" {% if filters.status_filter == "enabled" %}selected{% endif %}>已启用</option>
+        <option value="disabled" {% if filters.status_filter == "disabled" %}selected{% endif %}>已禁用</option>
+      </select>
+    </label>
+
+    <div class="toolbar-actions">
+      <button type="submit" class="button ghost">应用筛选</button>
+      <a href="/admin/assets" class="button ghost">重置</a>
+    </div>
+  </form>
+
+  <form method="post" action="/admin/assets/bulk-toggle" class="pad-inline pad-bottom" id="bulk-action-form">
+    <div class="toolbar-actions wrap bulk-toolbar">
+      <label class="checkbox compact-checkbox">
+        <input type="checkbox" id="select-all-assets" />
+        <span>全选</span>
+      </label>
+      <button type="submit" name="enabled" value="true" class="button ghost">批量启用</button>
+      <button type="submit" name="enabled" value="false" class="button ghost">批量禁用</button>
+      <span class="muted" id="selection-count">已选 0 个模型</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>选择</th>
+            <th>ID</th>
+            <th>名称</th>
+            <th>类型</th>
+            <th>重要性</th>
+            <th>路径</th>
+            <th>状态</th>
+            <th>关联场景</th>
+            <th>更新时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for asset in assets %}
+          <tr>
+            <td><input type="checkbox" name="asset_ids" value="{{ asset.id }}" class="asset-row-checkbox" /></td>
+            <td>#{{ asset.id }}</td>
+            <td>
+              <div class="item-title">{{ asset.name }}</div>
+              <div class="item-subtitle">{{ asset.description or "暂无描述" }}</div>
+            </td>
+            <td><span class="type-pill">{{ asset.type }}</span></td>
+            <td><span class="importance-pill importance-{{ asset.importance_level }}">{{ asset.importance_level }}</span></td>
+            <td><code>{{ asset.file_path }}</code></td>
+            <td>
+              <div>{{ "已启用" if asset.enabled else "已禁用" }}</div>
+              <div class="item-subtitle">{{ "默认显示" if asset.visible_by_default else "默认隐藏" }}</div>
+            </td>
+            <td>{{ asset.scene_count }}</td>
+            <td>{{ asset.updated_at.strftime("%Y-%m-%d %H:%M") if asset.updated_at else "-" }}</td>
+            <td>
+              <div class="row-actions">
+                <a href="/admin/assets/{{ asset.id }}" class="button ghost">详情</a>
+                <a href="/admin/assets/{{ asset.id }}/edit" class="button ghost">编辑</a>
+                <button
+                  type="submit"
+                  formaction="/admin/assets/{{ asset.id }}/delete"
+                  name="delete_mode"
+                  value="record"
+                  class="button danger"
+                >
+                  删除
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="10" class="empty-state">当前筛选条件下没有模型。</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+</div>
+
+<script>
+  const selectAll = document.getElementById("select-all-assets");
+  const rowCheckboxes = Array.from(document.querySelectorAll(".asset-row-checkbox"));
+  const selectionCount = document.getElementById("selection-count");
+
+  function refreshSelectionState() {
+    const checkedCount = rowCheckboxes.filter((item) => item.checked).length;
+    if (selectionCount) {
+      selectionCount.textContent = `已选 ${checkedCount} 个模型`;
+    }
+    if (selectAll) {
+      selectAll.checked = checkedCount > 0 && checkedCount === rowCheckboxes.length;
+      selectAll.indeterminate = checkedCount > 0 && checkedCount < rowCheckboxes.length;
+    }
+  }
+
+  if (selectAll) {
+    selectAll.addEventListener("change", () => {
+      rowCheckboxes.forEach((checkbox) => {
+        checkbox.checked = selectAll.checked;
+      });
+      refreshSelectionState();
+    });
+  }
+
+  rowCheckboxes.forEach((checkbox) => {
+    checkbox.addEventListener("change", refreshSelectionState);
+  });
+
+  refreshSelectionState();
+</script>
+{% endblock %}

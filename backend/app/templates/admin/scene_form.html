@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | WebGPU 地理场景优化器{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block header_actions %}
+<a href="/admin/scenes" class="button ghost">返回场景列表</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>场景表单</h2>
+      <p>把多个模型绑定为一个实验显示集，并可选择将其设为前端默认场景。</p>
+    </div>
+  </div>
+
+  <form method="post" action="{{ form_action }}" class="form-grid">
+    <label class="field">
+      <span>场景名称</span>
+      <input type="text" name="name" value="{{ scene.name }}" required />
+    </label>
+
+    <label class="checkbox align-end">
+      <input type="checkbox" name="is_default" {% if scene.is_default %}checked{% endif %} />
+      <span>设为默认场景</span>
+    </label>
+
+    <label class="field full">
+      <span>场景描述</span>
+      <textarea name="description" rows="5">{{ scene.description }}</textarea>
+    </label>
+
+    <div class="field full helper-card">
+      <span>默认场景说明</span>
+      <ul class="helper-list">
+        <li>前端启动时会优先请求默认场景接口，并加载默认场景返回的启用模型。</li>
+        <li>将当前场景设为默认时，旧的默认场景会自动取消。</li>
+        <li>已禁用模型仍可保留在场景绑定关系中，但前端默认显示集只会加载启用模型。</li>
+      </ul>
+    </div>
+
+    <div class="field full">
+      <span>绑定模型</span>
+      <div class="checkbox-grid">
+        {% for asset in assets %}
+        <label class="checkbox rich">
+          <input
+            type="checkbox"
+            name="asset_ids"
+            value="{{ asset.id }}"
+            {% if asset.id in scene.asset_ids %}checked{% endif %}
+          />
+          <span>
+            <strong>{{ asset.name }}</strong>
+            <small>{{ asset.type }} · {{ asset.importance_level }} · {{ asset.file_path }}</small>
+          </span>
+        </label>
+        {% else %}
+        <p class="muted">当前没有可用模型，请先创建模型。</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions full">
+      <button type="submit" class="button primary">{{ "更新场景" if is_edit else "创建场景" }}</button>
+      <a href="/admin/scenes" class="button ghost">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

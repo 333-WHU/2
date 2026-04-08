@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}模型详情 | WebGPU 地理场景优化器{% endblock %}
+{% block page_title %}模型详情{% endblock %}
+
+{% block header_actions %}
+{% if asset %}
+<a href="/admin/assets/{{ asset.id }}/edit" class="button ghost">编辑模型</a>
+{% endif %}
+<a href="/admin/assets" class="button ghost">返回模型列表</a>
+{% endblock %}
+
+{% block content %}
+{% if asset %}
+<div class="detail-layout">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{ asset.name }}</h2>
+        <p>{{ asset.description or "暂无描述" }}</p>
+      </div>
+      <div class="stack-inline">
+        <span class="type-pill">{{ asset.type }}</span>
+        <span class="importance-pill importance-{{ asset.importance_level }}">{{ asset.importance_level }}</span>
+        {% if asset.enabled %}
+        <span class="meta-chip">已启用</span>
+        {% else %}
+        <span class="meta-chip muted-chip">已禁用</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="detail-grid pad-inline pad-bottom">
+      <div class="summary-card">
+        <span class="metric-label">模型 ID</span>
+        <strong>#{{ asset.id }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">默认可见性</span>
+        <strong>{{ "默认显示" if asset.visible_by_default else "默认隐藏" }}</strong>
+      </div>
+      <div class="summary-card wide">
+        <span class="metric-label">登记路径</span>
+        <strong><code>{{ asset.file_path }}</code></strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">文件名</span>
+        <strong>{{ asset.original_filename or "-" }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">内容类型</span>
+        <strong>{{ asset.content_type or "-" }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">文件是否存在</span>
+        <strong>{{ "是" if file_info.exists else "否" }}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="metric-label">文件大小</span>
+        <strong>{{ file_size_label }}</strong>
+      </div>
+      <div class="summary-card wide">
+        <span class="metric-label">解析后的绝对路径</span>
+        <strong>{{ file_info.absolute_path or "运行时管理 / 无法解析" }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>关联场景</h2>
+        <p>当前引用该模型的场景列表。</p>
+      </div>
+    </div>
+
+    <div class="pad-inline pad-bottom stack-gap">
+      {% if asset.scenes %}
+        {% for scene in asset.scenes %}
+        <div class="list-card">
+          <div>
+            <div class="item-title">{{ scene.name }}</div>
+            <div class="item-subtitle">{{ scene.description or "暂无描述" }}</div>
+          </div>
+          <div class="stack-inline">
+            {% if scene.is_default %}
+            <span class="meta-chip">默认场景</span>
+            {% endif %}
+            <a href="/admin/scenes/{{ scene.id }}/edit" class="button ghost">编辑场景</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="empty-state">该模型暂未绑定到任何场景。</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>删除方式</h2>
+        <p>可以只删除数据库记录，也可以同时删除受管上传文件。</p>
+      </div>
+    </div>
+
+    <div class="pad-inline pad-bottom stack-gap">
+      <form method="post" action="/admin/assets/{{ asset.id }}/delete" class="list-card">
+        <div>
+          <div class="item-title">仅删除数据库记录</div>
+          <div class="item-subtitle">保留磁盘文件，仅移除模型注册信息。</div>
+        </div>
+        <input type="hidden" name="delete_mode" value="record" />
+        <button type="submit" class="button danger">删除记录</button>
+      </form>
+
+      <form method="post" action="/admin/assets/{{ asset.id }}/delete" class="list-card">
+        <div>
+          <div class="item-title">删除记录并删除文件</div>
+          <div class="item-subtitle">
+            {% if file_info.is_uploaded_file %}
+            仅会删除位于 <code>/uploads/</code> 下的受管文件。
+            {% else %}
+            当前模型不属于受管上传文件，因此只能删除数据库记录。
+            {% endif %}
+          </div>
+        </div>
+        <input type="hidden" name="delete_mode" value="file" />
+        <button type="submit" class="button danger" {% if not file_info.is_uploaded_file %}disabled{% endif %}>删除记录和文件</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
