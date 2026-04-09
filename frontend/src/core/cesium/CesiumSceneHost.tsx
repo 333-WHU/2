@@ -3,6 +3,7 @@ import {
   Cartesian3,
   Color,
   Math as CesiumMath,
+  Material,
   Viewer,
 } from "cesium";
 
@@ -18,12 +19,11 @@ import type {
   RendererViewId,
 } from "../../app/types";
 import { useAppStore } from "../../store/useAppStore";
-import { buildTestObjectSet } from "../rendering/TestObjectFactory";
-import type { RendererDebugOptions, RendererFrameStats, RendererRuleOptions } from "../rendering/types";
+import type { RenderProxyObject, RendererDebugOptions, RendererFrameStats, RendererRuleOptions } from "../rendering/types";
 import { RendererCore } from "../webgpu";
 import { WebGLRenderer } from "../webgl";
 import { AssetVisibilityController } from "./AssetVisibilityController";
-import { ensureCesiumConfigured } from "./cesiumSetup";
+import { createOfflineBaseLayer, ensureCesiumConfigured } from "./cesiumSetup";
 
 
 interface CesiumSceneHostProps {
@@ -38,7 +38,7 @@ interface CesiumSceneHostProps {
 }
 
 interface OverlayRenderer {
-  setDataset: (objects: ReturnType<typeof buildTestObjectSet>) => void;
+  setDataset: (objects: RenderProxyObject[]) => void;
   setDebugOptions: (debugOptions: RendererDebugOptions) => void;
   start: () => void;
   destroy: () => void;
@@ -107,6 +107,49 @@ function buildRuleOptions(
   };
 }
 
+function createTerrainRamp() {
+  const ramp = document.createElement("canvas");
+  ramp.width = 256;
+  ramp.height = 1;
+
+  const context = ramp.getContext("2d");
+  if (!context) {
+    return ramp;
+  }
+
+  const gradient = context.createLinearGradient(0, 0, 256, 0);
+  gradient.addColorStop(0.0, "#17324d");
+  gradient.addColorStop(0.2, "#25657c");
+  gradient.addColorStop(0.42, "#3f9f84");
+  gradient.addColorStop(0.62, "#a9c96f");
+  gradient.addColorStop(0.8, "#d9b36c");
+  gradient.addColorStop(1.0, "#f3ede2");
+
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, ramp.width, ramp.height);
+  return ramp;
+}
+
+function createTerrainMaterial() {
+  const material = Material.fromType("SlopeRamp");
+  material.uniforms.image = createTerrainRamp();
+  return material;
+}
+
+function syncCameraFrustum(viewer: Viewer) {
+  const frustum = viewer.camera.frustum;
+  if (!("near" in frustum) || !("far" in frustum)) {
+    return;
+  }
+
+  const cartographic = viewer.camera.positionCartographic;
+  const height = Number.isFinite(cartographic.height) ? Math.max(cartographic.height, 0) : 0;
+  const near = height < 200 ? 0.1 : Math.min(Math.max(height * 0.0025, 0.1), 8.0);
+  const far = Math.max(frustum.far, 2.0e7);
+  frustum.near = near;
+  frustum.far = far;
+}
+
 
 export function CesiumSceneHost({
   profile,
@@ -134,11 +177,12 @@ export function CesiumSceneHost({
   const [hostWarning, setHostWarning] = useState<string | null>(null);
   const [rendererWarning, setRendererWarning] = useState<string | null>(null);
   const [hostRevision, setHostRevision] = useState(0);
+  const hasTerrainAsset = mountedAssets.some((asset) => asset.type === "terrain");
   const ruleOptions = useMemo(
     () => buildRuleOptions(assetTypeVisibility, minImportanceFilter),
     [assetTypeVisibility, minImportanceFilter],
   );
-  const overlayDataset = useMemo(() => buildTestObjectSet(overlayAssets), [overlayAssets]);
+  const overlayDataset = useMemo(() => [], []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -176,13 +220,38 @@ export function CesiumSceneHost({
     setHostRevision((value) => value + 1);
 
     viewer.imageryLayers.removeAll(true);
+    let disposed = false;
+    void createOfflineBaseLayer().then((baseLayer) => {
+      if (disposed || !baseLayer || viewer.isDestroyed()) {
+        return;
+      }
 
-    viewer.scene.globe.depthTestAgainstTerrain = true;
+      viewer.imageryLayers.add(baseLayer, 0);
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = false;
     viewer.scene.globe.enableLighting = true;
-    viewer.scene.globe.baseColor = Color.fromCssColorString("#08111d");
+    viewer.scene.globe.baseColor = Color.fromCssColorString("#244962");
+    viewer.scene.backgroundColor = Color.fromCssColorString("#9ec4df");
+    viewer.scene.globe.showGroundAtmosphere = true;
+    viewer.scene.globe.backFaceCulling = false;
+    viewer.scene.globe.maximumScreenSpaceError = 3.0;
+    viewer.scene.globe.tileCacheSize = 600;
+    viewer.scene.globe.loadingDescendantLimit = 8;
+    viewer.scene.globe.preloadAncestors = true;
+    viewer.scene.globe.preloadSiblings = false;
+    viewer.scene.globe.showSkirts = true;
+    viewer.scene.globe.fillHighlightColor = Color.fromCssColorString("#88a58f").withAlpha(0.16);
     viewer.scene.screenSpaceCameraController.inertiaSpin = 0.7;
     viewer.scene.screenSpaceCameraController.inertiaTranslate = 0.7;
     viewer.scene.screenSpaceCameraController.inertiaZoom = 0.6;
+    syncCameraFrustum(viewer);
+    const removeCameraFrustumSync = viewer.camera.changed.addEventListener(() => {
+      if (viewer.isDestroyed()) {
+        return;
+      }
+      syncCameraFrustum(viewer);
+    });
 
     viewer.camera.flyTo({
       destination: Cartesian3.fromDegrees(121.4737, 31.2304, 2200000),
@@ -203,7 +272,9 @@ export function CesiumSceneHost({
       rendererRef.current = null;
       controllerRef.current?.destroy();
       controllerRef.current = null;
+      disposed = true;
       onViewerReady?.(profile.id, null);
+      removeCameraFrustumSync();
 
       if (viewerRef.current && !viewerRef.current.isDestroyed()) {
         viewerRef.current.destroy();
@@ -310,6 +381,46 @@ export function CesiumSceneHost({
 
     void controllerRef.current.applyAssets(mountedAssets);
   }, [mountedAssets]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer) {
+      return;
+    }
+
+    if (hasTerrainAsset) {
+      viewer.scene.globe.material = createTerrainMaterial();
+      viewer.scene.globe.baseColor = Color.fromCssColorString("#4a7b63");
+      viewer.scene.backgroundColor = Color.fromCssColorString("#9ec4df");
+      viewer.scene.globe.depthTestAgainstTerrain = false;
+      viewer.scene.globe.backFaceCulling = false;
+      viewer.scene.globe.maximumScreenSpaceError = 3.0;
+      viewer.scene.globe.tileCacheSize = 600;
+      viewer.scene.globe.loadingDescendantLimit = 8;
+      viewer.scene.globe.preloadAncestors = true;
+      viewer.scene.globe.preloadSiblings = false;
+      viewer.scene.globe.showSkirts = true;
+      viewer.scene.globe.fillHighlightColor = Color.fromCssColorString("#88a58f").withAlpha(0.16);
+      viewer.scene.verticalExaggeration = 2.2;
+      viewer.scene.verticalExaggerationRelativeHeight = 0.0;
+      return;
+    }
+
+    viewer.scene.globe.material = undefined;
+    viewer.scene.globe.baseColor = Color.fromCssColorString("#244962");
+    viewer.scene.backgroundColor = Color.fromCssColorString("#08131f");
+    viewer.scene.globe.depthTestAgainstTerrain = false;
+    viewer.scene.globe.backFaceCulling = true;
+    viewer.scene.globe.maximumScreenSpaceError = 2.0;
+    viewer.scene.globe.tileCacheSize = 400;
+    viewer.scene.globe.loadingDescendantLimit = 48;
+    viewer.scene.globe.preloadAncestors = true;
+    viewer.scene.globe.preloadSiblings = false;
+    viewer.scene.globe.showSkirts = true;
+    viewer.scene.globe.fillHighlightColor = Color.fromCssColorString("#244962").withAlpha(0.08);
+    viewer.scene.verticalExaggeration = 1.0;
+    viewer.scene.verticalExaggerationRelativeHeight = 0.0;
+  }, [hasTerrainAsset]);
 
   useEffect(() => {
     if (!rendererRef.current) {

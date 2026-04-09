@@ -2,12 +2,39 @@
 
 {% block title %}模型管理 | WebGPU 地理场景优化器{% endblock %}
 {% block page_title %}模型管理{% endblock %}
+{% block sidebar_current %}模型管理{% endblock %}
+{% block page_intro %}集中处理模型资源的登记、上传、筛选、批量启停和场景引用关系，保持实验素材状态可追踪。{% endblock %}
+
+
 
 {% block header_actions %}
 <a href="/admin/assets/new" class="button primary">新建模型</a>
 {% endblock %}
 
 {% block content %}
+<div class="overview-grid">
+  <article class="overview-card">
+    <span class="overview-label">当前结果</span>
+    <strong>{{ assets|length }}</strong>
+    <p>当前筛选条件下展示的模型总数。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">已启用</span>
+    <strong>{{ assets|selectattr("enabled")|list|length }}</strong>
+    <p>会参与前端默认显示集与场景装配。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">默认可见</span>
+    <strong>{{ assets|selectattr("visible_by_default")|list|length }}</strong>
+    <p>默认进入可见状态的模型数量。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">场景绑定</span>
+    <strong>{{ assets|sum(attribute="scene_count") }}</strong>
+    <p>当前结果中累计被场景引用的次数。</p>
+  </article>
+</div>
+
 <div class="panel stack-gap">
   <div class="panel-head">
     <div>
@@ -17,7 +44,7 @@
     <span class="meta-chip">共 {{ assets|length }} 项</span>
   </div>
 
-  <form method="get" action="/admin/assets" class="toolbar-grid pad-inline pad-bottom">
+  <form method="get" action="/admin/assets" class="toolbar-grid toolbar-shell pad-inline pad-bottom">
     <label class="field compact">
       <span>搜索</span>
       <input type="text" name="q" value="{{ filters.q }}" placeholder="名称 / 描述 / 路径" />
@@ -42,7 +69,7 @@
       </select>
     </label>
 
-    <div class="toolbar-actions">
+    <div class="toolbar-actions toolbar-actions-end">
       <button type="submit" class="button ghost">应用筛选</button>
       <a href="/admin/assets" class="button ghost">重置</a>
     </div>
@@ -77,9 +104,9 @@
         </thead>
         <tbody>
           {% for asset in assets %}
-          <tr>
+          <tr class="data-row">
             <td><input type="checkbox" name="asset_ids" value="{{ asset.id }}" class="asset-row-checkbox" /></td>
-            <td>#{{ asset.id }}</td>
+            <td><span class="id-badge">#{{ asset.id }}</span></td>
             <td>
               <div class="item-title">{{ asset.name }}</div>
               <div class="item-subtitle">{{ asset.description or "暂无描述" }}</div>
@@ -91,7 +118,7 @@
               <div>{{ "已启用" if asset.enabled else "已禁用" }}</div>
               <div class="item-subtitle">{{ "默认显示" if asset.visible_by_default else "默认隐藏" }}</div>
             </td>
-            <td>{{ asset.scene_count }}</td>
+            <td><span class="count-pill">{{ asset.scene_count }}</span></td>
             <td>{{ asset.updated_at.strftime("%Y-%m-%d %H:%M") if asset.updated_at else "-" }}</td>
             <td>
               <div class="row-actions">

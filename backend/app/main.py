@@ -99,6 +99,14 @@ def run_legacy_migrations() -> None:
                 connection.execute(text("ALTER TABLE assets ADD COLUMN content_type VARCHAR(120) NOT NULL DEFAULT ''"))
             if "file_size" not in asset_columns:
                 connection.execute(text("ALTER TABLE assets ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0"))
+            if "manual_west" not in asset_columns:
+                connection.execute(text("ALTER TABLE assets ADD COLUMN manual_west FLOAT"))
+            if "manual_south" not in asset_columns:
+                connection.execute(text("ALTER TABLE assets ADD COLUMN manual_south FLOAT"))
+            if "manual_east" not in asset_columns:
+                connection.execute(text("ALTER TABLE assets ADD COLUMN manual_east FLOAT"))
+            if "manual_north" not in asset_columns:
+                connection.execute(text("ALTER TABLE assets ADD COLUMN manual_north FLOAT"))
 
         if inspector.has_table("scenes") and "is_default" not in scene_columns:
             connection.execute(text("ALTER TABLE scenes ADD COLUMN is_default BOOLEAN NOT NULL DEFAULT 0"))

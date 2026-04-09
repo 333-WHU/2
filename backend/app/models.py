@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, func
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Table, Text, func
 from sqlalchemy.orm import relationship
 
 from .db import Base
@@ -42,6 +42,10 @@ class Asset(Base):
     file_size = Column(Integer, nullable=False, default=0)
     enabled = Column(Boolean, nullable=False, default=True)
     visible_by_default = Column(Boolean, nullable=False, default=True)
+    manual_west = Column(Float, nullable=True)
+    manual_south = Column(Float, nullable=True)
+    manual_east = Column(Float, nullable=True)
+    manual_north = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(
         DateTime(timezone=True),

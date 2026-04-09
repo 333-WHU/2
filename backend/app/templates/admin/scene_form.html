@@ -2,12 +2,37 @@
 
 {% block title %}{{ title }} | WebGPU 地理场景优化器{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
+{% block sidebar_current %}{{ "编辑场景" if is_edit else "新建场景" }}{% endblock %}
+{% block page_intro %}为前端预设可复用的模型组合，并选择是否把当前场景设为默认启动入口。{% endblock %}
+
+{% block page_meta %}
+<span class="meta-chip muted-chip">{{ "编辑模式" if is_edit else "创建模式" }}</span>
+<span class="meta-chip">可选模型 {{ assets|length }} 个</span>
+{% endblock %}
 
 {% block header_actions %}
 <a href="/admin/scenes" class="button ghost">返回场景列表</a>
 {% endblock %}
 
 {% block content %}
+<div class="overview-grid">
+  <article class="overview-card">
+    <span class="overview-label">表单模式</span>
+    <strong>{{ "编辑已有场景" if is_edit else "创建新场景" }}</strong>
+    <p>变更仅影响场景编排，不改前端运行机制。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">候选模型</span>
+    <strong>{{ assets|length }}</strong>
+    <p>可直接勾选加入当前场景的模型数量。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">当前绑定</span>
+    <strong>{{ scene.asset_ids|length }}</strong>
+    <p>已选中、将随场景一起被管理的模型数。</p>
+  </article>
+</div>
+
 <div class="panel">
   <div class="panel-head">
     <div>
@@ -17,6 +42,12 @@
   </div>
 
   <form method="post" action="{{ form_action }}" class="form-grid">
+    <div class="section-banner full">
+      <span class="section-kicker">Basic</span>
+      <strong>场景定义</strong>
+      <p>填写场景名称与说明，明确它在实验对比中的职责和默认入口状态。</p>
+    </div>
+
     <label class="field">
       <span>场景名称</span>
       <input type="text" name="name" value="{{ scene.name }}" required />
@@ -42,7 +73,10 @@
     </div>
 
     <div class="field full">
-      <span>绑定模型</span>
+      <div class="field-heading">
+        <span>绑定模型</span>
+        <small>选择后会写入场景与模型的绑定关系。</small>
+      </div>
       <div class="checkbox-grid">
         {% for asset in assets %}
         <label class="checkbox rich">

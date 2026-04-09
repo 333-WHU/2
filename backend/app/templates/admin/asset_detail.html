@@ -2,6 +2,15 @@
 
 {% block title %}模型详情 | WebGPU 地理场景优化器{% endblock %}
 {% block page_title %}模型详情{% endblock %}
+{% block sidebar_current %}模型详情{% endblock %}
+{% block page_intro %}查看当前模型的登记信息、文件状态、场景引用关系，以及不同删除策略的影响范围。{% endblock %}
+
+{% block page_meta %}
+{% if asset %}
+<span class="meta-chip muted-chip">{{ asset.type }}</span>
+<span class="meta-chip">{{ "已启用" if asset.enabled else "已禁用" }}</span>
+{% endif %}
+{% endblock %}
 
 {% block header_actions %}
 {% if asset %}
@@ -12,6 +21,24 @@
 
 {% block content %}
 {% if asset %}
+<div class="overview-grid">
+  <article class="overview-card">
+    <span class="overview-label">模型编号</span>
+    <strong>#{{ asset.id }}</strong>
+    <p>用于后台检索、编辑和删除操作定位。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">场景引用</span>
+    <strong>{{ asset.scenes|length }}</strong>
+    <p>当前模型被多少个场景直接引用。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">文件状态</span>
+    <strong>{{ "磁盘存在" if file_info.exists else "缺失" }}</strong>
+    <p>用于判断是否可以继续在运行时正常解析资源。</p>
+  </article>
+</div>
+
 <div class="detail-layout">
   <section class="panel">
     <div class="panel-head">
@@ -58,6 +85,16 @@
       <div class="summary-card">
         <span class="metric-label">文件大小</span>
         <strong>{{ file_size_label }}</strong>
+      </div>
+      <div class="summary-card wide">
+        <span class="metric-label">手动影像范围</span>
+        <strong>
+          {% if asset.manual_west is not none and asset.manual_south is not none and asset.manual_east is not none and asset.manual_north is not none %}
+          W {{ asset.manual_west }}, S {{ asset.manual_south }}, E {{ asset.manual_east }}, N {{ asset.manual_north }}
+          {% else %}
+          未设置
+          {% endif %}
+        </strong>
       </div>
       <div class="summary-card wide">
         <span class="metric-label">解析后的绝对路径</span>

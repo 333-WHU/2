@@ -36,6 +36,147 @@ function buildPolyline(values: number[], maxValue: number, height: number) {
     .join(" ");
 }
 
+function average(values: number[]) {
+  if (!values.length) {
+    return 0;
+  }
+
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function formatMetricValue(value: number, unit: string, digits = 1) {
+  if (!Number.isFinite(value) || value <= 0) {
+    return `-- ${unit}`.trim();
+  }
+
+  return `${value.toFixed(digits)} ${unit}`.trim();
+}
+
+function getComparisonDelta({
+  baseline,
+  candidate,
+  higherIsBetter,
+}: {
+  baseline: number;
+  candidate: number;
+  higherIsBetter: boolean;
+}) {
+  if (!Number.isFinite(baseline) || !Number.isFinite(candidate) || baseline <= 0 || candidate <= 0) {
+    return null;
+  }
+
+  const percent = higherIsBetter
+    ? ((candidate - baseline) / baseline) * 100
+    : ((baseline - candidate) / baseline) * 100;
+  const ratio = higherIsBetter ? candidate / baseline : baseline / candidate;
+
+  return {
+    percent,
+    ratio,
+    improved: percent >= 0,
+  };
+}
+
+function ComparisonDeltaBadge({
+  baseline,
+  candidate,
+  higherIsBetter,
+  label,
+}: {
+  baseline: number;
+  candidate: number;
+  higherIsBetter: boolean;
+  label: string;
+}) {
+  const delta = getComparisonDelta({ baseline, candidate, higherIsBetter });
+
+  if (!delta) {
+    return (
+      <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs uppercase tracking-[0.16em] text-slate-400">
+        等待数据
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.16em] ${
+        delta.improved
+          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100"
+          : "border-rose-400/30 bg-rose-400/10 text-rose-100"
+      }`}
+    >
+      {delta.improved ? `${label} ${delta.percent.toFixed(1)}%` : `${label} 落后 ${Math.abs(delta.percent).toFixed(1)}%`}
+    </span>
+  );
+}
+
+function CompareEfficiencyCard({
+  title,
+  description,
+  baseline,
+  candidate,
+  unit,
+  higherIsBetter,
+  digits = 1,
+}: {
+  title: string;
+  description: string;
+  baseline: number;
+  candidate: number;
+  unit: string;
+  higherIsBetter: boolean;
+  digits?: number;
+}) {
+  const delta = getComparisonDelta({ baseline, candidate, higherIsBetter });
+
+  return (
+    <article className="panel-card flex h-full flex-col justify-between gap-4 p-5">
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="panel-heading">效率对比</p>
+            <h4 className="mt-2 font-display text-xl text-white">{title}</h4>
+          </div>
+          <ComparisonDeltaBadge
+            baseline={baseline}
+            candidate={candidate}
+            higherIsBetter={higherIsBetter}
+            label={higherIsBetter ? "提升" : "下降"}
+          />
+        </div>
+        <p className="text-sm leading-6 text-slate-400">{description}</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+          <p className="metric-label">WebGL 基线</p>
+          <div className="mt-2 font-display text-2xl text-white">{formatMetricValue(baseline, unit, digits)}</div>
+        </div>
+        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+          <p className="metric-label">WebGPU 当前</p>
+          <div className="mt-2 font-display text-2xl text-white">{formatMetricValue(candidate, unit, digits)}</div>
+        </div>
+      </div>
+
+      <div className="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-300">
+        {delta ? (
+          <>
+            WebGPU 相比 WebGL
+            {delta.improved ? ` ${higherIsBetter ? "提升" : "降低"} ` : " 反向波动 "}
+            <span className="font-medium text-white">{Math.abs(delta.percent).toFixed(1)}%</span>
+            ，约为
+            <span className="font-medium text-white"> {delta.ratio.toFixed(2)}x</span>
+            {higherIsBetter ? " 效率" : " 时间压缩"}。
+          </>
+        ) : (
+          "等待左右两侧产生稳定统计数据后再显示收益。"
+        )}
+      </div>
+    </article>
+  );
+}
+
 function CompareTrendCard({
   title,
   runtime,
@@ -57,7 +198,7 @@ function CompareTrendCard({
   const framePolyline = buildPolyline(frameSeries, Math.max(33, ...frameSeries, 1), 64);
 
   return (
-    <div className="panel-surface p-5">
+    <div className="panel-card space-y-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="panel-heading">性能曲线</p>
@@ -80,7 +221,7 @@ function CompareTrendCard({
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+        <div className="grid-backdrop rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
             <span>FPS</span>
             <span>{fpsSeries.length} 个样本</span>
@@ -97,7 +238,7 @@ function CompareTrendCard({
           </svg>
         </div>
 
-        <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+        <div className="grid-backdrop rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
             <span>帧时间</span>
             <span>ms</span>
@@ -120,7 +261,7 @@ function CompareTrendCard({
 
 function SummaryTile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <p className="metric-label">{label}</p>
       <div className="mt-2 font-display text-2xl text-white">{value}</div>
     </div>
@@ -198,8 +339,9 @@ function SceneViewport({
   }, [isFullscreen]);
 
   return (
-    <article className="panel-surface overflow-hidden p-3">
-      <div className="mb-3 flex items-center justify-between px-2">
+    <article className="panel-surface relative overflow-hidden p-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/[0.05] to-transparent" />
+      <div className="relative mb-3 flex items-center justify-between px-2">
         <div>
           <p className="panel-heading">视图窗口</p>
           <h4 className="mt-1 text-lg text-white">{title}</h4>
@@ -210,10 +352,11 @@ function SceneViewport({
       </div>
       <div
         ref={viewportRef}
-        className={`display-viewport relative ${heightClass} overflow-hidden rounded-[26px] border border-white/10 bg-black/35`}
+        className={`display-viewport relative ${heightClass} overflow-hidden rounded-[28px] border border-white/10 bg-black/35 shadow-[0_30px_60px_-36px_rgba(0,0,0,0.95)]`}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       >
+        <div className="pointer-events-none absolute inset-0 z-10 rounded-[28px] border border-white/[0.04]" />
         {children}
         <button
           type="button"
@@ -239,7 +382,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      className={`toolbar-button ${active ? "border-lab-400/50 bg-lab-400/12 text-white" : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.06]"}`}
+      className={`toolbar-button ${active ? "border-lab-400/50 bg-lab-400/[0.12] text-white" : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.06]"}`}
       onClick={onClick}
     >
       {children}
@@ -290,6 +433,87 @@ function SceneToolbar({
   );
 }
 
+function CompareEfficiencyPanel({
+  webglStats,
+  webgpuStats,
+  webglHistory,
+  webgpuHistory,
+}: {
+  webglStats: ReturnType<typeof useAppStore.getState>["rendererStats"]["compare-left"];
+  webgpuStats: ReturnType<typeof useAppStore.getState>["rendererStats"]["compare-right"];
+  webglHistory: PerformanceHistoryPoint[];
+  webgpuHistory: PerformanceHistoryPoint[];
+}) {
+  const averagedWebglFps = average(webglHistory.map((point) => point.fps)) || webglStats.fps;
+  const averagedWebgpuFps = average(webgpuHistory.map((point) => point.fps)) || webgpuStats.fps;
+  const averagedWebglFrameTime = average(webglHistory.map((point) => point.frameTimeMs)) || webglStats.frameTimeMs;
+  const averagedWebgpuFrameTime = average(webgpuHistory.map((point) => point.frameTimeMs)) || webgpuStats.frameTimeMs;
+  const fpsDelta = getComparisonDelta({
+    baseline: averagedWebglFps,
+    candidate: averagedWebgpuFps,
+    higherIsBetter: true,
+  });
+  const frameDelta = getComparisonDelta({
+    baseline: averagedWebglFrameTime,
+    candidate: averagedWebgpuFrameTime,
+    higherIsBetter: false,
+  });
+
+  return (
+    <section className="panel-surface p-5 md:p-6">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p className="panel-heading">收益摘要</p>
+          <h4 className="mt-2 font-display text-2xl text-white">WebGPU 相比 WebGL 的提升效率</h4>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+            基于当前同场景、同模型集、同视角下的实时统计，直接展示 WebGPU 优化链路相对 WebGL 基线的吞吐收益。
+          </p>
+        </div>
+        <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+          {fpsDelta && frameDelta
+            ? `平均 FPS ${fpsDelta.improved ? "+" : ""}${fpsDelta.percent.toFixed(1)}%，帧时间 ${frameDelta.improved ? "-" : "+"}${Math.abs(frameDelta.percent).toFixed(1)}%`
+            : "等待两侧统计数据稳定后显示总体收益"}
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
+        <CompareEfficiencyCard
+          title="平均 FPS"
+          description="使用最近 60 帧滚动窗口的平均帧率，减少瞬时波动对结论的干扰。"
+          baseline={averagedWebglFps}
+          candidate={averagedWebgpuFps}
+          unit="FPS"
+          higherIsBetter
+        />
+        <CompareEfficiencyCard
+          title="平均帧时间"
+          description="帧时间越低越好，直接反映每帧完成同样展示工作所需的时间成本。"
+          baseline={averagedWebglFrameTime}
+          candidate={averagedWebgpuFrameTime}
+          unit="ms"
+          higherIsBetter={false}
+        />
+        <CompareEfficiencyCard
+          title="GPU 时间"
+          description="比较 GPU 端完成本帧主要工作所需的时间，观察优化链路对图形管线压力的影响。"
+          baseline={webglStats.gpuTimeMs}
+          candidate={webgpuStats.gpuTimeMs}
+          unit="ms"
+          higherIsBetter={false}
+        />
+        <CompareEfficiencyCard
+          title="CPU 调度"
+          description="对比 CPU 侧调度成本，判断 WebGPU 是否把更多工作转移到更高效的 GPU 路径。"
+          baseline={webglStats.cpuScheduleTimeMs}
+          candidate={webgpuStats.cpuScheduleTimeMs}
+          unit="ms"
+          higherIsBetter={false}
+        />
+      </div>
+    </section>
+  );
+}
+
 export function SceneModeWorkspace({ mode }: { mode: Mode }) {
   const mountedAssets = useAppStore(useShallow(selectVisibleAssets));
   const overlayAssets = useAppStore(useShallow(selectOverlayAssets));
@@ -336,11 +560,22 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
   }, []);
 
   if (config.compare) {
+    const webglStats = rendererStats["compare-left"];
+    const webgpuStats = rendererStats["compare-right"];
+    const webglHistory = statHistory["compare-left"];
+    const webgpuHistory = statHistory["compare-right"];
+
     return (
       <section className="flex min-h-[840px] flex-col gap-5">
-        <div className="panel-surface p-5 md:p-6">
-          <p className="panel-heading">实时场景宿主</p>
-          <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="panel-surface relative overflow-hidden p-5 md:p-6">
+          <div className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-transparent via-white/6 to-transparent" />
+            <div className="absolute right-8 top-4 h-24 w-24 rounded-full bg-lab-400/10 blur-3xl" />
+          </div>
+          <div className="relative">
+            <p className="panel-heading">实时场景宿主</p>
+          </div>
+          <div className="relative mt-3 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <h3 className="font-display text-3xl text-white">{config.title}</h3>
               <p className="mt-2 max-w-4xl text-sm leading-7 text-slate-400">{config.subtitle}</p>
@@ -372,6 +607,13 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
             </SceneViewport>
           ))}
         </div>
+
+        <CompareEfficiencyPanel
+          webglStats={webglStats}
+          webgpuStats={webgpuStats}
+          webglHistory={webglHistory}
+          webgpuHistory={webgpuHistory}
+        />
 
         <section className="panel-surface p-5 md:p-6">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
@@ -419,8 +661,13 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
   const singleStats = rendererStats[singleProfile.id];
 
   return (
-    <section className="panel-surface overflow-hidden p-5 md:p-6">
-      <div className="flex flex-col gap-5 border-b border-white/10 pb-5">
+    <section className="panel-surface relative overflow-hidden p-5 md:p-6">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/[0.05] to-transparent" />
+        <div className="absolute right-8 top-8 h-24 w-24 rounded-full bg-lab-400/10 blur-3xl" />
+      </div>
+
+      <div className="relative flex flex-col gap-5 border-b border-white/10 pb-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="panel-heading">实时场景宿主</p>
@@ -448,7 +695,7 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
         </div>
       </div>
 
-      <div className="mt-5">
+      <div className="relative mt-5">
         <SceneViewport
           title={singleProfile.title}
           runtime={singleProfile.runtime}
@@ -467,7 +714,7 @@ export function SceneModeWorkspace({ mode }: { mode: Mode }) {
         </SceneViewport>
       </div>
 
-      <div className="mt-5">
+      <div className="relative mt-5">
         <SceneToolbar
           mode={mode}
           cameraSyncEnabled={cameraSyncEnabled}

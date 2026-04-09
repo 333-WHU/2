@@ -50,11 +50,22 @@ export class TilesetLoader {
     try {
       const assetUrl = toRuntimeAssetUrl(asset);
       const tileset = await Cesium3DTileset.fromUrl(assetUrl, {
-        skipLevelOfDetail: true,
-        baseScreenSpaceError: 1024,
-        dynamicScreenSpaceError: true,
+        skipLevelOfDetail: false,
+        maximumScreenSpaceError: 10,
+        baseScreenSpaceError: 256,
+        dynamicScreenSpaceError: false,
+        preferLeaves: true,
+        preloadFlightDestinations: true,
+        cullRequestsWhileMoving: false,
+        loadSiblings: true,
       });
 
+      tileset.maximumScreenSpaceError = 10;
+      tileset.dynamicScreenSpaceError = false;
+      tileset.preferLeaves = true;
+      tileset.preloadFlightDestinations = true;
+      tileset.cullRequestsWhileMoving = false;
+      tileset.foveatedScreenSpaceError = false;
       this.viewer.scene.primitives.add(tileset);
       this.tilesets.set(asset.id, tileset);
       this.log(`3D Tiles "${asset.name}" loaded.`, "success");

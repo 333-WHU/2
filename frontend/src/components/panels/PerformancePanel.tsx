@@ -27,7 +27,7 @@ function buildPolyline(values: number[], maxValue: number, height: number) {
 
 function SummaryChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300">
+    <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <span className="text-slate-400">{label}</span>
       <span className="ml-2 text-white">{value}</span>
     </div>
@@ -36,7 +36,7 @@ function SummaryChip({ label, value }: { label: string; value: string }) {
 
 function MetricTile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+    <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <p className="metric-label">{label}</p>
       <div className="metric-value mt-2">{value}</div>
     </div>
@@ -47,7 +47,6 @@ export function PerformancePanel() {
   const activeMode = useAppStore((state) => state.activeMode);
   const stat = useAppStore(selectPrimaryStat);
   const history = useAppStore(selectPrimaryStatHistory);
-  const minImportanceFilter = useAppStore((state) => state.minImportanceFilter);
   const showDebugOverlay = useAppStore((state) => state.showDebugOverlay);
   const config = getSceneModeConfig(activeMode);
   const fpsSeries = history.map((point) => point.fps);
@@ -58,8 +57,13 @@ export function PerformancePanel() {
   const visibleFillRatio = `${Math.min(100, (stat.visibleCount / visibleCapacity) * 100).toFixed(1)}%`;
 
   return (
-    <section className="panel-surface overflow-hidden p-5 md:p-6">
-      <div className="flex flex-col gap-5 border-b border-white/10 pb-5">
+    <section className="panel-surface relative overflow-hidden p-5 md:p-6">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/[0.05] to-transparent" />
+        <div className="absolute left-12 top-10 h-24 w-24 rounded-full bg-cyan-200/[0.08] blur-3xl" />
+      </div>
+
+      <div className="relative flex flex-col gap-5 border-b border-white/10 pb-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="panel-heading">性能面板</p>
@@ -72,7 +76,6 @@ export function PerformancePanel() {
             <SummaryChip label="运行时" value={stat.runtime.toUpperCase()} />
             <SummaryChip label="调试浮层" value={showDebugOverlay ? "开启" : "关闭"} />
             <SummaryChip label="已挂载模型" value={`${stat.loadedAssetCount}`} />
-            <SummaryChip label="重要性" value={minImportanceFilter === "all" ? "全部" : minImportanceFilter} />
           </div>
         </div>
 
@@ -84,7 +87,7 @@ export function PerformancePanel() {
         </div>
       </div>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-[1.25fr_0.95fr]">
+      <div className="relative mt-5 grid gap-4 xl:grid-cols-[1.25fr_0.95fr]">
         <section className="panel-card space-y-5 p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -95,7 +98,7 @@ export function PerformancePanel() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+            <div className="grid-backdrop rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
                 <span>FPS</span>
                 <span>{fpsSeries.length} 个样本</span>
@@ -105,7 +108,7 @@ export function PerformancePanel() {
               </svg>
             </div>
 
-            <div className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+            <div className="grid-backdrop rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-400">
                 <span>帧时间</span>
                 <span>ms</span>

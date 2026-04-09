@@ -97,26 +97,11 @@ function createLodParams(type: Asset["type"], importance: number, radius: number
 
 
 export function buildTestObjectSet(assets: Asset[]) {
-  const selectedAssets = assets.length > 0 ? assets : [
-    {
-      id: 0,
-      name: "Synthetic Probe Set",
-      type: "model",
-      file_path: "",
-      description: "Synthetic objects used when no backend asset is selected.",
-      importance_level: "medium",
-      original_filename: "",
-      content_type: "",
-      file_size: 0,
-      enabled: true,
-      visible_by_default: true,
-      scene_ids: [],
-      scene_names: [],
-      scene_count: 0,
-      created_at: "",
-      updated_at: "",
-    } satisfies Asset,
-  ];
+  if (!assets.length) {
+    return [];
+  }
+
+  const selectedAssets = assets;
 
   const seed = createSeed(selectedAssets);
   const random = randomFromSeed(seed);

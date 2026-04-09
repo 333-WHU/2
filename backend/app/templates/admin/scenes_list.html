@@ -2,12 +2,38 @@
 
 {% block title %}场景管理 | WebGPU 地理场景优化器{% endblock %}
 {% block page_title %}场景管理{% endblock %}
+{% block sidebar_current %}场景管理{% endblock %}
+{% block page_intro %}将多个模型组合成可复用的显示集，并控制前端启动时默认装载的实验场景。{% endblock %}
+
 
 {% block header_actions %}
 <a href="/admin/scenes/new" class="button primary">新建场景</a>
 {% endblock %}
 
 {% block content %}
+<div class="overview-grid">
+  <article class="overview-card">
+    <span class="overview-label">场景总数</span>
+    <strong>{{ scenes|length }}</strong>
+    <p>已登记、可用于前端调度的场景数量。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">默认场景</span>
+    <strong>{{ scenes|selectattr("is_default")|list|length }}</strong>
+    <p>默认启动入口只会指向一个场景。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">累计绑定模型</span>
+    <strong>{{ scenes|sum(attribute="asset_count") }}</strong>
+    <p>所有场景中已经组合进显示集的模型总数。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">待补充说明</span>
+    <strong>{{ scenes|rejectattr("description")|list|length }}</strong>
+    <p>建议补齐场景描述，便于实验记录与联调。</p>
+  </article>
+</div>
+
 <div class="panel">
   <div class="panel-head">
     <div>
@@ -32,8 +58,8 @@
       </thead>
       <tbody>
         {% for scene in scenes %}
-        <tr>
-          <td>#{{ scene.id }}</td>
+        <tr class="data-row">
+          <td><span class="id-badge">#{{ scene.id }}</span></td>
           <td>
             <div class="item-title">{{ scene.name }}</div>
             <div class="item-subtitle">已绑定 {{ scene.asset_count }} 个模型</div>

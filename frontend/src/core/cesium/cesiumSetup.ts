@@ -29,7 +29,25 @@ export function ensureCesiumConfigured() {
 
 
 export async function createOfflineBaseLayer() {
-  return null;
+  try {
+    const provider = await TileMapServiceImageryProvider.fromUrl(
+      buildModuleUrl("Assets/Textures/NaturalEarthII"),
+      {
+        fileExtension: "jpg",
+        maximumLevel: 2,
+        tilingScheme: new GeographicTilingScheme(),
+      },
+    );
+
+    return new ImageryLayer(provider, {
+      alpha: 0.96,
+      brightness: 1.04,
+      contrast: 1.08,
+    });
+  } catch (error) {
+    console.warn("Failed to create offline base layer.", error);
+    return null;
+  }
 }
 
 

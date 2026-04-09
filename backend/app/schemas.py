@@ -16,6 +16,10 @@ class AssetBase(BaseModel):
     file_size: int = Field(default=0, ge=0)
     enabled: bool = True
     visible_by_default: bool = True
+    manual_west: float | None = Field(default=None, ge=-180, le=180)
+    manual_south: float | None = Field(default=None, ge=-90, le=90)
+    manual_east: float | None = Field(default=None, ge=-180, le=180)
+    manual_north: float | None = Field(default=None, ge=-90, le=90)
 
 
 class AssetCreate(AssetBase):
@@ -33,6 +37,10 @@ class AssetUpdate(BaseModel):
     file_size: int | None = Field(default=None, ge=0)
     enabled: bool | None = None
     visible_by_default: bool | None = None
+    manual_west: float | None = Field(default=None, ge=-180, le=180)
+    manual_south: float | None = Field(default=None, ge=-90, le=90)
+    manual_east: float | None = Field(default=None, ge=-180, le=180)
+    manual_north: float | None = Field(default=None, ge=-90, le=90)
 
 
 class AssetRead(AssetBase):

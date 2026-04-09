@@ -5,10 +5,10 @@ import { useAppStore } from "../../store/useAppStore";
 
 
 const levelStyles = {
-  info: "border-cyan-400/20 bg-cyan-400/8 text-cyan-100",
-  success: "border-emerald-400/20 bg-emerald-400/8 text-emerald-100",
-  warning: "border-amber-400/20 bg-amber-400/8 text-amber-100",
-  error: "border-rose-400/20 bg-rose-400/8 text-rose-100",
+  info: "border-cyan-400/20 bg-cyan-400/[0.08] text-cyan-100",
+  success: "border-emerald-400/20 bg-emerald-400/[0.08] text-emerald-100",
+  warning: "border-amber-400/20 bg-amber-400/[0.08] text-amber-100",
+  error: "border-rose-400/20 bg-rose-400/[0.08] text-rose-100",
 };
 
 const filterOptions: LogFilter[] = ["all", "info", "success", "warning", "error"];
@@ -39,8 +39,13 @@ export function LogPanel() {
   const totalLogs = logs.length;
 
   return (
-    <section className="panel-surface overflow-hidden">
-      <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-5 md:px-6">
+    <section className="panel-surface relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/[0.05] to-transparent" />
+        <div className="absolute right-12 top-10 h-24 w-24 rounded-full bg-lab-400/10 blur-3xl" />
+      </div>
+
+      <div className="relative flex flex-col gap-4 border-b border-white/10 px-5 py-5 md:px-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="panel-heading">系统日志</p>
@@ -82,15 +87,15 @@ export function LogPanel() {
         </label>
       </div>
 
-      <div className="p-5 md:p-6">
-        <div className="overflow-hidden rounded-[28px] border border-white/10 bg-black/20">
+      <div className="relative p-5 md:p-6">
+        <div className="overflow-hidden rounded-[28px] border border-white/10 bg-black/20 shadow-[0_26px_70px_-48px_rgba(0,0,0,0.95)]">
           {deferredLogs.length === 0 ? (
             <div className="px-5 py-8 text-sm text-slate-400">当前筛选条件下没有匹配日志。</div>
           ) : (
             deferredLogs.map((log, index) => (
               <article
                 key={log.id}
-                className={`grid gap-3 px-5 py-4 md:grid-cols-[92px_1fr_120px] md:items-start ${
+                className={`grid gap-3 px-5 py-4 transition hover:bg-white/[0.03] md:grid-cols-[110px_1fr_120px] md:items-start ${
                   index === 0 ? "" : "border-t border-white/10"
                 }`}
               >

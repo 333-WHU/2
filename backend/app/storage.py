@@ -15,7 +15,7 @@ MAX_UPLOAD_SIZE_BYTES = 512 * 1024 * 1024
 
 ALLOWED_EXTENSIONS: dict[str, set[str]] = {
     AssetType.TERRAIN.value: {".tif", ".tiff", ".img", ".terrain"},
-    AssetType.IMAGERY.value: {".png", ".jpg", ".jpeg", ".webp", ".mbtiles", ".json"},
+    AssetType.IMAGERY.value: {".png", ".jpg", ".jpeg", ".webp", ".mbtiles", ".json", ".tif", ".tiff"},
     AssetType.TILES_3D.value: {".json", ".3tz", ".b3dm", ".cmpt", ".glb"},
     AssetType.MODEL.value: {".glb", ".gltf", ".obj", ".fbx"},
 }
@@ -181,12 +181,25 @@ def resolve_asset_content_location(file_path: str, asset_type: str) -> AssetCont
         return None
 
     if source_path.is_file():
+        if asset_type == AssetType.TERRAIN.value and source_path.name == "layer.json":
+            return AssetContentLocation(
+                root_dir=source_path.parent.resolve(),
+                entry_path=source_path.resolve(),
+            )
         return AssetContentLocation(
             root_dir=source_path.parent.resolve(),
             entry_path=source_path.resolve(),
         )
 
     directory = source_path.resolve()
+    if asset_type == AssetType.TERRAIN.value:
+        layer_path = directory / "layer.json"
+        if layer_path.exists():
+            return AssetContentLocation(
+                root_dir=directory,
+                entry_path=layer_path.resolve(),
+            )
+
     if asset_type == AssetType.TILES_3D.value:
         tileset_path = directory / "tileset.json"
         if tileset_path.exists():

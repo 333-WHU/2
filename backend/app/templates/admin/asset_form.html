@@ -2,12 +2,37 @@
 
 {% block title %}{{ title }} | WebGPU 地理场景优化器{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
+{% block sidebar_current %}{{ "编辑模型" if is_edit else "新建模型" }}{% endblock %}
+{% block page_intro %}维护单个模型的文件来源、重要性、默认可见性与启用状态，保持后台记录与磁盘资源一致。{% endblock %}
+
+{% block page_meta %}
+<span class="meta-chip muted-chip">{{ "编辑模式" if is_edit else "创建模式" }}</span>
+<span class="meta-chip">最大上传 512 MB</span>
+{% endblock %}
 
 {% block header_actions %}
 <a href="/admin/assets" class="button ghost">返回模型列表</a>
 {% endblock %}
 
 {% block content %}
+<div class="overview-grid">
+  <article class="overview-card">
+    <span class="overview-label">表单模式</span>
+    <strong>{{ "编辑已有模型" if is_edit else "创建新模型" }}</strong>
+    <p>不改变现有提交流程，仅更新资源登记信息。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">模型类型</span>
+    <strong>{{ asset.type or "imagery" }}</strong>
+    <p>用于限制上传扩展名并影响前端加载方式。</p>
+  </article>
+  <article class="overview-card">
+    <span class="overview-label">默认状态</span>
+    <strong>{{ "启用 / 可见" if asset.enabled and asset.visible_by_default else "按表单设置" }}</strong>
+    <p>提交后会立即影响场景绑定与默认显示集。</p>
+  </article>
+</div>
+
 <div class="panel">
   <div class="panel-head">
     <div>
@@ -17,6 +42,12 @@
   </div>
 
   <form method="post" action="{{ form_action }}" enctype="multipart/form-data" class="form-grid">
+    <div class="section-banner full">
+      <span class="section-kicker">Basic</span>
+      <strong>基础信息</strong>
+      <p>先完成模型身份与资源来源配置，再决定是否启用与默认显示。</p>
+    </div>
+
     <label class="field">
       <span>模型名称</span>
       <input type="text" name="name" value="{{ asset.name }}" required />
@@ -58,6 +89,48 @@
       <span>描述</span>
       <textarea name="description" rows="5">{{ asset.description }}</textarea>
     </label>
+
+    <div class="section-banner full">
+      <span class="section-kicker">Imagery</span>
+      <strong>手动影像范围</strong>
+      <p>系统会先读取 tif 自带地理参考；若缺失，会自动尝试同名的 <code>.tif.aux.xml</code> 与 world file（如 <code>.tfw</code>）。导入后后台会预构建影像预览与分块金字塔，以提升场景首次加载速度。</p>
+    </div>
+
+    <label class="field">
+      <span>西边界 West</span>
+      <input type="number" step="any" name="manual_west" value="{{ asset.manual_west if asset.manual_west is not none else '' }}" placeholder="例如 114.2100" />
+    </label>
+
+    <label class="field">
+      <span>南边界 South</span>
+      <input type="number" step="any" name="manual_south" value="{{ asset.manual_south if asset.manual_south is not none else '' }}" placeholder="例如 30.5000" />
+    </label>
+
+    <label class="field">
+      <span>东边界 East</span>
+      <input type="number" step="any" name="manual_east" value="{{ asset.manual_east if asset.manual_east is not none else '' }}" placeholder="例如 114.4500" />
+    </label>
+
+    <label class="field">
+      <span>北边界 North</span>
+      <input type="number" step="any" name="manual_north" value="{{ asset.manual_north if asset.manual_north is not none else '' }}" placeholder="例如 30.6500" />
+    </label>
+
+    <div class="field full helper-card">
+      <span>手动范围说明</span>
+      <ul class="helper-list">
+        <li>这组字段只对影像资产生效，地形、3DTiles、模型会忽略它。</li>
+        <li>四个值要么全部填写，要么全部留空。</li>
+        <li>当 tif 同目录下存在同名 <code>.aux.xml</code> 或 world file（如 <code>.tfw</code>）时，系统会自动尝试读取。</li>
+        <li>当 tif 自己带有地理参考时，手动四至会优先覆盖元数据范围。</li>
+      </ul>
+    </div>
+
+    <div class="section-banner full">
+      <span class="section-kicker">State</span>
+      <strong>运行状态</strong>
+      <p>这里控制该模型是否可参与默认场景装载，以及首次渲染时是否直接可见。</p>
+    </div>
 
     <div class="field full helper-card">
       <span>填写说明</span>

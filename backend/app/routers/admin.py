@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import crud, schemas
 from ..db import get_db
+from ..imagery import prepare_imagery_delivery_artifacts
 from ..models import AssetType, ImportanceLevel
 from ..storage import (
     APP_DIR,
@@ -32,6 +33,37 @@ UPLOAD_RULES_BY_TYPE = {asset_type: describe_upload_rules(asset_type) for asset_
 
 def checkbox_value(value: str | None) -> bool:
     return value == "on"
+
+
+def parse_optional_bound(value: str, *, label: str, minimum: float, maximum: float) -> float | None:
+    normalized = value.strip()
+    if not normalized:
+        return None
+    try:
+        parsed = float(normalized)
+    except ValueError as exc:
+        raise StorageValidationError(f"{label}必须是数字。") from exc
+    if parsed < minimum or parsed > maximum:
+        raise StorageValidationError(f"{label}必须在 {minimum} 到 {maximum} 之间。")
+    return parsed
+
+
+def resolve_manual_bounds_payload(*, west: str, south: str, east: str, north: str) -> dict[str, float | None]:
+    payload = {
+        "manual_west": parse_optional_bound(west, label="西边界", minimum=-180.0, maximum=180.0),
+        "manual_south": parse_optional_bound(south, label="南边界", minimum=-90.0, maximum=90.0),
+        "manual_east": parse_optional_bound(east, label="东边界", minimum=-180.0, maximum=180.0),
+        "manual_north": parse_optional_bound(north, label="北边界", minimum=-90.0, maximum=90.0),
+    }
+    values = list(payload.values())
+    if any(value is None for value in values) and any(value is not None for value in values):
+        raise StorageValidationError("手动影像范围必须同时填写西、南、东、北四个值，或全部留空。")
+    if values[0] is not None:
+        if payload["manual_west"] >= payload["manual_east"]:
+            raise StorageValidationError("手动影像范围要求西边界小于东边界。")
+        if payload["manual_south"] >= payload["manual_north"]:
+            raise StorageValidationError("手动影像范围要求南边界小于北边界。")
+    return payload
 
 
 def notice_from_request(request: Request) -> str | None:
@@ -58,6 +90,10 @@ def asset_to_form(asset: object | None = None) -> dict[str, object]:
             "file_size": 0,
             "enabled": True,
             "visible_by_default": True,
+            "manual_west": None,
+            "manual_south": None,
+            "manual_east": None,
+            "manual_north": None,
         }
 
     return {
@@ -71,6 +107,10 @@ def asset_to_form(asset: object | None = None) -> dict[str, object]:
         "file_size": getattr(asset, "file_size", 0),
         "enabled": getattr(asset, "enabled", True),
         "visible_by_default": getattr(asset, "visible_by_default", True),
+        "manual_west": getattr(asset, "manual_west", None),
+        "manual_south": getattr(asset, "manual_south", None),
+        "manual_east": getattr(asset, "manual_east", None),
+        "manual_north": getattr(asset, "manual_north", None),
     }
 
 
@@ -180,6 +220,10 @@ async def build_asset_form_payload(
     importance_level: str,
     enabled: str | None,
     visible_by_default: str | None,
+    manual_west: str,
+    manual_south: str,
+    manual_east: str,
+    manual_north: str,
     upload_file: UploadFile | None,
     existing_asset: object | None = None,
 ) -> dict[str, object]:
@@ -209,6 +253,12 @@ async def build_asset_form_payload(
         "file_size": file_size,
         "enabled": checkbox_value(enabled),
         "visible_by_default": checkbox_value(visible_by_default),
+        **resolve_manual_bounds_payload(
+            west=manual_west,
+            south=manual_south,
+            east=manual_east,
+            north=manual_north,
+        ),
     }
 
 
@@ -286,6 +336,7 @@ def admin_asset_new(request: Request) -> HTMLResponse:
 @router.post("/admin/assets/new", include_in_schema=False)
 async def admin_asset_create(
     request: Request,
+    background_tasks: BackgroundTasks,
     name: str = Form(...),
     type: str = Form(...),
     file_path: str = Form(""),
@@ -293,6 +344,10 @@ async def admin_asset_create(
     importance_level: str = Form(ImportanceLevel.MEDIUM.value),
     enabled: str | None = Form(None),
     visible_by_default: str | None = Form(None),
+    manual_west: str = Form(""),
+    manual_south: str = Form(""),
+    manual_east: str = Form(""),
+    manual_north: str = Form(""),
     upload_file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
 ) -> Response:
@@ -305,10 +360,15 @@ async def admin_asset_create(
             importance_level=importance_level,
             enabled=enabled,
             visible_by_default=visible_by_default,
+            manual_west=manual_west,
+            manual_south=manual_south,
+            manual_east=manual_east,
+            manual_north=manual_north,
             upload_file=upload_file,
         )
         asset_in = schemas.AssetCreate(**form_payload)
-        crud.create_asset(db, asset_in)
+        created_asset = crud.create_asset(db, asset_in)
+        background_tasks.add_task(prepare_imagery_delivery_artifacts, created_asset.file_path)
         return build_redirect("/admin/assets", f"模型“{name}”创建成功。")
     except (ValidationError, StorageValidationError) as exc:
         asset_form = {
@@ -320,6 +380,10 @@ async def admin_asset_create(
             "importance_level": importance_level,
             "enabled": checkbox_value(enabled),
             "visible_by_default": checkbox_value(visible_by_default),
+            "manual_west": manual_west.strip() or None,
+            "manual_south": manual_south.strip() or None,
+            "manual_east": manual_east.strip() or None,
+            "manual_north": manual_north.strip() or None,
         }
         return render_asset_form(
             request,
@@ -405,6 +469,7 @@ def admin_asset_edit(asset_id: int, request: Request, db: Session = Depends(get_
 async def admin_asset_update(
     asset_id: int,
     request: Request,
+    background_tasks: BackgroundTasks,
     name: str = Form(...),
     type: str = Form(...),
     file_path: str = Form(""),
@@ -412,6 +477,10 @@ async def admin_asset_update(
     importance_level: str = Form(ImportanceLevel.MEDIUM.value),
     enabled: str | None = Form(None),
     visible_by_default: str | None = Form(None),
+    manual_west: str = Form(""),
+    manual_south: str = Form(""),
+    manual_east: str = Form(""),
+    manual_north: str = Form(""),
     upload_file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
 ) -> Response:
@@ -437,11 +506,16 @@ async def admin_asset_update(
             importance_level=importance_level,
             enabled=enabled,
             visible_by_default=visible_by_default,
+            manual_west=manual_west,
+            manual_south=manual_south,
+            manual_east=manual_east,
+            manual_north=manual_north,
             upload_file=upload_file,
             existing_asset=asset,
         )
         asset_in = schemas.AssetUpdate(**form_payload)
-        crud.update_asset(db, asset, asset_in)
+        updated_asset = crud.update_asset(db, asset, asset_in)
+        background_tasks.add_task(prepare_imagery_delivery_artifacts, updated_asset.file_path)
         return build_redirect("/admin/assets", f"模型“{name}”更新成功。")
     except (ValidationError, StorageValidationError) as exc:
         asset_form = {
@@ -453,6 +527,10 @@ async def admin_asset_update(
             "importance_level": importance_level,
             "enabled": checkbox_value(enabled),
             "visible_by_default": checkbox_value(visible_by_default),
+            "manual_west": manual_west.strip() or None,
+            "manual_south": manual_south.strip() or None,
+            "manual_east": manual_east.strip() or None,
+            "manual_north": manual_north.strip() or None,
         }
         return render_asset_form(
             request,
