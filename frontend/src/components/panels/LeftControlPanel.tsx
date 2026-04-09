@@ -125,7 +125,19 @@ export function LeftControlPanel({
   const setSelectedScene = useAppStore((state) => state.setSelectedScene);
   const requestAssetFocus = useAppStore((state) => state.requestAssetFocus);
   const isBooting = useAppStore((state) => state.isBooting);
-  const groupedAssets = useMemo(() => selectGroupedAssets(assets), [assets]);
+  const activeScene = useMemo(
+    () => (selectedSceneId === null ? null : scenes.find((scene) => scene.id === selectedSceneId) ?? null),
+    [scenes, selectedSceneId],
+  );
+  const controllableAssets = useMemo(() => {
+    if (activeScene) {
+      const sceneAssetIds = new Set(activeScene.asset_ids);
+      return assets.filter((asset) => sceneAssetIds.has(asset.id));
+    }
+
+    return assets;
+  }, [activeScene, assets]);
+  const groupedAssets = useMemo(() => selectGroupedAssets(controllableAssets), [controllableAssets]);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const sceneOptions = useMemo(
     () => [
@@ -184,7 +196,7 @@ export function LeftControlPanel({
 
             <div className="mt-3 grid gap-2">
               <RailMetric value={scenes.length} label={collapsed ? "景" : "场景"} />
-              <RailMetric value={selectedAssetIds.length} label={collapsed ? "选" : "已选"} />
+              <RailMetric value={selectedAssetIds.length} label={collapsed ? "选" : "已显"} />
             </div>
           </div>
 
@@ -243,7 +255,9 @@ export function LeftControlPanel({
                 <p className="panel-heading">资源显隐</p>
                 <h3 className="section-title">逐项控制</h3>
               </div>
-              <span className="text-xs uppercase tracking-[0.16em] text-slate-400">{selectedAssetIds.length}/{assets.length} 已选</span>
+              <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
+                {controllableAssets.filter((asset) => selectedAssetIds.includes(asset.id)).length}/{controllableAssets.length} 已显
+              </span>
             </div>
 
             <div className="max-h-[520px] space-y-4 overflow-y-auto pr-1 app-scrollbar">
@@ -319,9 +333,9 @@ export function LeftControlPanel({
                 );
               })}
 
-              {!assets.length && (
+              {!controllableAssets.length && (
                 <div className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-sm text-slate-400">
-                  正在等待后端返回模型清单...
+                  {activeScene ? "当前场景没有可控制的模型。" : "正在等待后端返回模型清单..."}
                 </div>
               )}
             </div>

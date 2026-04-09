@@ -576,9 +576,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       ? state.selectedAssetIds.filter((id) => id !== assetId)
       : [...state.selectedAssetIds, assetId];
 
-    set({ selectedAssetIds, selectedSceneId: null });
+    set({ selectedAssetIds });
     state.appendLog(
-      `${selectedAssetIds.includes(assetId) ? "Enabled" : "Hidden"} model "${targetAsset.name}".`,
+      `${selectedAssetIds.includes(assetId) ? "Visible" : "Hidden"} asset "${targetAsset.name}"${state.selectedSceneId !== null ? " in current scene" : ""}.`,
       "info",
     );
     state.refreshStats();

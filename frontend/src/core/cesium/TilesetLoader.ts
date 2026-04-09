@@ -86,8 +86,6 @@ export class TilesetLoader {
       const model = await Model.fromGltfAsync({
         url: assetUrl,
         modelMatrix: createModelMatrix(asset),
-        minimumPixelSize: 80,
-        maximumScale: 20000,
         show: true,
         scale: 1,
       });
@@ -139,7 +137,7 @@ export class TilesetLoader {
     if (model) {
       this.viewer.camera.flyToBoundingSphere(model.boundingSphere, {
         duration: 1.8,
-        offset: new HeadingPitchRange(0, -0.45, Math.max(model.boundingSphere.radius * 5, 140)),
+        offset: new HeadingPitchRange(0, -0.45, Math.max(model.boundingSphere.radius * 2.2, 12)),
       });
       return true;
     }
@@ -169,7 +167,7 @@ export class TilesetLoader {
     const unionSphere = BoundingSphere.fromBoundingSpheres(spheres);
     this.viewer.camera.flyToBoundingSphere(unionSphere, {
       duration: 1.8,
-      offset: new HeadingPitchRange(0, -0.55, Math.max(unionSphere.radius * 4.5, 220)),
+      offset: new HeadingPitchRange(0, -0.55, Math.max(unionSphere.radius * 2.8, 24)),
     });
     return true;
   }
