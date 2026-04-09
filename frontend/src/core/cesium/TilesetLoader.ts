@@ -16,6 +16,18 @@ import { findAssetPosition, toRuntimeAssetUrl } from "./cesiumSetup";
 type Logger = (message: string, level?: LogLevel) => void;
 
 
+function getModelFileExtension(asset: Asset) {
+  const normalizedPath = asset.file_path.trim().toLowerCase();
+  const dotIndex = normalizedPath.lastIndexOf(".");
+  return dotIndex >= 0 ? normalizedPath.slice(dotIndex) : "";
+}
+
+
+function isCesiumRenderableModelAsset(asset: Asset) {
+  return [".glb", ".gltf"].includes(getModelFileExtension(asset));
+}
+
+
 function createModelMatrix(asset: Asset) {
   const { longitude, latitude, height } = findAssetPosition(asset);
   const origin = Cartesian3.fromDegrees(longitude, latitude, height);
@@ -79,6 +91,14 @@ export class TilesetLoader {
   async ensureModel(asset: Asset) {
     if (this.models.has(asset.id)) {
       return this.models.get(asset.id) ?? null;
+    }
+
+    if (!isCesiumRenderableModelAsset(asset)) {
+      this.log(
+        `Model "${asset.name}" uses ${getModelFileExtension(asset) || "an unsupported format"}. Current Cesium loader only supports .glb/.gltf; convert asset #${asset.id} before rendering.`,
+        "warning",
+      );
+      return null;
     }
 
     try {

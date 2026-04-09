@@ -17,7 +17,7 @@ ALLOWED_EXTENSIONS: dict[str, set[str]] = {
     AssetType.TERRAIN.value: {".tif", ".tiff", ".img", ".terrain"},
     AssetType.IMAGERY.value: {".png", ".jpg", ".jpeg", ".webp", ".mbtiles", ".json", ".tif", ".tiff"},
     AssetType.TILES_3D.value: {".json", ".3tz", ".b3dm", ".cmpt", ".glb"},
-    AssetType.MODEL.value: {".glb", ".gltf", ".obj", ".fbx"},
+    AssetType.MODEL.value: {".glb", ".gltf"},
 }
 
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -209,7 +209,7 @@ def resolve_asset_content_location(file_path: str, asset_type: str) -> AssetCont
             )
 
     if asset_type == AssetType.MODEL.value:
-        for suffix in (".glb", ".gltf", ".obj", ".fbx"):
+        for suffix in (".glb", ".gltf"):
             matches = sorted(directory.glob(f"*{suffix}"))
             if matches:
                 return AssetContentLocation(

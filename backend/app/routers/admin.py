@@ -13,6 +13,7 @@ from ..db import get_db
 from ..imagery import prepare_imagery_delivery_artifacts
 from ..models import AssetType, ImportanceLevel
 from ..storage import (
+    ALLOWED_EXTENSIONS,
     APP_DIR,
     StorageValidationError,
     describe_asset_file,
@@ -241,6 +242,12 @@ async def build_asset_form_payload(
 
     if not final_file_path:
         raise StorageValidationError("保存模型前，请提供已有文件路径或上传本地文件。")
+
+    if asset_type == AssetType.MODEL.value:
+        suffix = Path(final_file_path).suffix.lower()
+        allowed_model_extensions = ALLOWED_EXTENSIONS[AssetType.MODEL.value]
+        if suffix not in allowed_model_extensions:
+            raise StorageValidationError("当前 Cesium 模型渲染只支持 .glb 和 .gltf；.obj/.fbx 请先转换后再导入。")
 
     return {
         "name": name,
